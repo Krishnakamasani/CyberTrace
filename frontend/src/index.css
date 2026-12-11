@@ -1,0 +1,142 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+:root,
+:root[data-theme="dark"] {
+  --tn-bg-base: #090D14;
+  --tn-bg-surface: #101722;
+  --tn-bg-sidebar: #0C121C;
+  --tn-bg-card: #141D2A;
+  --tn-bg-elevated: #192536;
+  --tn-accent-primary: #38BDF8;
+  --tn-accent-secondary: #818CF8;
+  --tn-success: #22C55E;
+  --tn-warning: #F59E0B;
+  --tn-critical: #EF4444;
+  --tn-text-primary: #F1F5F9;
+  --tn-text-secondary: #94A3B8;
+  --tn-border: #263244;
+}
+
+:root[data-theme="dim"] {
+  --tn-bg-base: #111824;
+  --tn-bg-surface: #172030;
+  --tn-bg-sidebar: #131B29;
+  --tn-bg-card: #1B2638;
+  --tn-bg-elevated: #223046;
+  --tn-accent-primary: #38BDF8;
+  --tn-accent-secondary: #818CF8;
+  --tn-success: #22C55E;
+  --tn-warning: #F59E0B;
+  --tn-critical: #EF4444;
+  --tn-text-primary: #F1F5F9;
+  --tn-text-secondary: #A3B3C9;
+  --tn-border: #2F3E55;
+}
+
+@theme inline {
+  --color-bg-base: var(--tn-bg-base);
+  --color-bg-surface: var(--tn-bg-surface);
+  --color-bg-sidebar: var(--tn-bg-sidebar);
+  --color-bg-card: var(--tn-bg-card);
+  --color-bg-elevated: var(--tn-bg-elevated);
+  --color-accent-primary: var(--tn-accent-primary);
+  --color-accent-secondary: var(--tn-accent-secondary);
+  --color-success: var(--tn-success);
+  --color-warning: var(--tn-warning);
+  --color-critical: var(--tn-critical);
+  --color-text-primary: var(--tn-text-primary);
+  --color-text-secondary: var(--tn-text-secondary);
+  --color-border: var(--tn-border);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-color: var(--tn-border);
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--tn-bg-base);
+    color: var(--tn-text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--tn-accent-primary);
+    outline-offset: 2px;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background-color: var(--tn-accent-primary);
+  color: var(--tn-bg-base);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 12px;
+}
+
+/* Custom subtle dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--tn-bg-base);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--tn-border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--tn-text-secondary);
+}
+
+/* React Flow theme integration */
+.react-flow__controls button {
+  background-color: var(--tn-bg-card);
+  color: var(--tn-text-primary);
+  border-color: var(--tn-border);
+}
+
+.react-flow__controls button:hover {
+  background-color: var(--tn-bg-elevated);
+}
+
+.react-flow__minimap {
+  background-color: var(--tn-bg-surface);
+  border: 1px solid var(--tn-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,135 @@
+export const MOCK_FORENSICS_ARTIFACTS = [
+  {
+    id: 'FOR-0001',
+    evidenceId: 'EVD-0001',
+    incidentId: 'INC-2026-0042',
+    filename: 'network_capture.pcap',
+    artifactType: 'PCAP_CAPTURE',
+    size: 14829440,
+    sha256: '4f8b9c21d4e7a03582c1f904b6d8e12a7c3f5904e18b2d6f3a90c14e7b52d810',
+    magicBytes: 'd4 c3 b2 a1 (libpcap little-endian)',
+    collectedAt: '2026-12-11T08:30:00.000Z',
+    analyst: 'stakahashi',
+    relatedIocs: ['IOC-0001', 'IOC-0002'],
+    pcapSummary: {
+      totalPackets: 18420,
+      protocols: [
+        { name: 'TLSv1.3 / HTTPS', count: 11240 },
+        { name: 'DNS', count: 3820 },
+        { name: 'TCP', count: 2910 },
+        { name: 'ICMP', count: 450 },
+      ],
+      topTalkers: [
+        { src: '10.24.7.107 (FINANCE-WKS-07)', dst: '185.234.72.19:443', packets: 4920, bytes: '6.4 MB' },
+        { src: '10.24.7.107 (FINANCE-WKS-07)', dst: '10.0.1.1 (GW-EDGE-01 DNS)', packets: 1120, bytes: '210 KB' },
+      ],
+      dnsQueries: [
+        { query: 'c2-relay.glassharbor.example', type: 'A', count: 28, resolvedTo: '185.234.72.19' },
+        { query: 'cdn-update.glassharbor.example', type: 'A', count: 14, resolvedTo: '185.234.72.19' },
+      ],
+      beaconIntervals: [
+        { idx: 1, intervalSec: 63 },
+        { idx: 2, intervalSec: 65 },
+        { idx: 3, intervalSec: 64 },
+        { idx: 4, intervalSec: 62 },
+        { idx: 5, intervalSec: 66 },
+        { idx: 6, intervalSec: 64 },
+        { idx: 7, intervalSec: 63 },
+        { idx: 8, intervalSec: 65 },
+      ],
+    },
+    yaraMatches: [
+      {
+        ruleName: 'rule_glassbeacon_c2_tls',
+        namespace: 'c2_implants_synthetic',
+        severity: 'CRITICAL',
+        matchedStrings: ['$s1 = "X-Harbor-Beacon"', '$ua = "Mozilla/5.0 (Win64; GlassSim)"'],
+      },
+      {
+        ruleName: 'rule_harbordropper_ps',
+        namespace: 'powershell_loaders_synthetic',
+        severity: 'HIGH',
+        matchedStrings: ['$enc = "-EncodedCommand"'],
+      },
+    ],
+  },
+  {
+    id: 'FOR-0002',
+    evidenceId: 'EVD-0002',
+    incidentId: 'INC-2026-0042',
+    filename: 'finance_wks_07_sysmon.evtx.json',
+    artifactType: 'ENDPOINT_LOG',
+    size: 3842100,
+    sha256: '7c91a34b8e2f6019d5a4c78e0b219f63a84d10e5c7b2f938a014d6e8f2c3b719',
+    magicBytes: '7b 0a 20 20 (UTF-8 JSON Event Export)',
+    collectedAt: '2026-12-11T09:00:00.000Z',
+    analyst: 'analyst01',
+    relatedIocs: ['IOC-0001', 'IOC-0003', 'IOC-0005'],
+    pcapSummary: {
+      totalPackets: 642,
+      protocols: [
+        { name: 'Sysmon Event 1 (ProcessCreate)', count: 245 },
+        { name: 'Sysmon Event 3 (NetworkConnect)', count: 198 },
+        { name: 'Sysmon Event 13 (RegistryValueSet)', count: 112 },
+        { name: 'Sysmon Event 10 (ProcessAccess)', count: 87 },
+      ],
+      topTalkers: [
+        { src: 'powershell.exe (PID 4812)', dst: '185.234.72.19:443', packets: 14, bytes: '64 KB' },
+      ],
+      dnsQueries: [
+        { query: 'cdn-update.glassharbor.example', type: 'A', count: 6, resolvedTo: '185.234.72.19' },
+      ],
+      beaconIntervals: [
+        { idx: 1, intervalSec: 60 },
+        { idx: 2, intervalSec: 64 },
+        { idx: 3, intervalSec: 61 },
+        { idx: 4, intervalSec: 65 },
+      ],
+    },
+    yaraMatches: [
+      {
+        ruleName: 'rule_credharvest_mock',
+        namespace: 'credential_access_synthetic',
+        severity: 'HIGH',
+        matchedStrings: ['$target = "lsass.exe"', '$api = "MiniDumpWriteDump"'],
+      },
+    ],
+  },
+  {
+    id: 'FOR-0003',
+    evidenceId: 'EVD-0004',
+    incidentId: 'INC-2026-0040',
+    filename: 'vaultcrypt_sample_meta.json',
+    artifactType: 'FILE_METADATA',
+    size: 512400,
+    sha256: 'b9e41d7f2a08c635e19d4f7a2c8b0516e3d97a4f2c8b1e06d5a9f3c7b2e84019',
+    magicBytes: '4d 5a 90 00 (Static PE Header Metadata Only)',
+    collectedAt: '2026-12-08T12:00:00.000Z',
+    analyst: 'stakahashi',
+    relatedIocs: ['IOC-0010', 'IOC-0005'],
+    pcapSummary: {
+      totalPackets: 128,
+      protocols: [
+        { name: 'Static Section Metadata', count: 64 },
+        { name: 'Import Address Table', count: 64 },
+      ],
+      topTalkers: [
+        { src: '10.10.4.20 (ERP-DB-PROD-01)', dst: '198.51.100.77:445', packets: 12, bytes: '18 KB' },
+      ],
+      dnsQueries: [],
+      beaconIntervals: [
+        { idx: 1, intervalSec: 30 },
+        { idx: 2, intervalSec: 32 },
+        { idx: 3, intervalSec: 31 },
+      ],
+    },
+    yaraMatches: [
+      {
+        ruleName: 'rule_vaultcrypt_sim',
+        namespace: 'ransomware_synthetic',
+        severity: 'CRITICAL',
+        matchedStrings: ['$shadow = "vssadmin delete shadows"', '$ext = ".vaultsim"'],
+      },
+    ],
+  },
+];
