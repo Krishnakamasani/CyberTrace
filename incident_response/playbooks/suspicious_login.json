@@ -1,1 +1,9 @@
-{}
+{
+  "name": "suspicious_login",
+  "title": "Credential Spray & Anomalous Login Playbook",
+  "stages": [
+    {"id": "PB-AUTH-1", "stage": "TRIAGED", "label": "Correlate source IP reputation and EWMA auth failure burst"},
+    {"id": "PB-AUTH-2", "stage": "CONTAINED", "label": "Simulate source IP rate-limit and enforce MFA step-up"},
+    {"id": "PB-AUTH-3", "stage": "ERADICATED", "label": "Rotate affected user tokens and audit privilege changes"}
+  ]
+}

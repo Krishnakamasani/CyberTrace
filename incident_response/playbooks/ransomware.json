@@ -1,1 +1,9 @@
-{}
+{
+  "name": "ransomware",
+  "title": "Ransomware Staging & Recovery Protection Playbook",
+  "stages": [
+    {"id": "PB-RANSOM-1", "stage": "TRIAGED", "label": "Identify shadow-copy inhibition and SMB lateral movement"},
+    {"id": "PB-RANSOM-2", "stage": "CONTAINED", "label": "Simulate SMB port 445 segmentation and host isolation"},
+    {"id": "PB-RANSOM-3", "stage": "RECOVERED", "label": "Verify immutable backup integrity before service restoration"}
+  ]
+}

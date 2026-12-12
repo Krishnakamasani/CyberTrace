@@ -1,0 +1,24 @@
+# ThreatNexus Backend Dependencies (synchronized with root requirements.txt)
+# Security note: Uses PyJWT[crypto] (avoids python-jose CVEs) and bcrypt directly (avoids unmaintained passlib).
+fastapi>=0.115.6
+uvicorn[standard]>=0.32.1
+sqlalchemy>=2.0.36
+alembic>=1.14.0
+psycopg[binary]>=3.2.3
+pydantic>=2.10.3
+pydantic-settings>=2.6.1
+email-validator>=2.2.0
+PyJWT[crypto]>=2.10.1
+bcrypt>=4.2.1
+cryptography>=44.0.1
+python-multipart>=0.0.18
+httpx>=0.28.1
+idna>=3.10
+stix2>=3.0.1
+taxii2-client>=2.3.0
+scapy>=2.6.1
+pypdf>=5.1.0
+numpy>=2.1.0
+scikit-learn>=1.5.2
+reportlab>=4.2.5
+pytest>=8.3.4

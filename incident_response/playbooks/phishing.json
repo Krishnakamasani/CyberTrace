@@ -1,1 +1,9 @@
-{}
+{
+  "name": "phishing",
+  "title": "Spearphishing & Credential Harvesting Playbook",
+  "stages": [
+    {"id": "PB-PHISH-1", "stage": "TRIAGED", "label": "Normalize phishing URL/email IOC and extract child domain"},
+    {"id": "PB-PHISH-2", "stage": "CONTAINED", "label": "Simulate DNS sinkhole and revoke targeted OAuth/SSO sessions"},
+    {"id": "PB-PHISH-3", "stage": "RECOVERED", "label": "Verify credential rotation and mail gateway block rule"}
+  ]
+}
