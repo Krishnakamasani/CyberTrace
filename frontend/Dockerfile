@@ -1,5 +1,5 @@
 # Stage 1: Build Vite React SPA
-FROM node:22-alpine AS builder
+FROM node:25-alpine AS builder
 
 ARG GIT_SHA=dev
 ARG VERSION=2.0.0
