@@ -1,5 +1,5 @@
 # Pinned Python 3.12 slim base image (verify digest via docker buildx imagetools inspect python:3.12-slim)
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 ARG GIT_SHA=dev
 ARG VERSION=2.0.0
