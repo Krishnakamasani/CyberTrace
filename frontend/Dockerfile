@@ -19,7 +19,7 @@ RUN npm run build \
     && printf '{"version":"%s","commit":"%s","buildDate":"%s"}\n' "${VERSION}" "${GIT_SHA}" "${BUILD_DATE}" > dist/version.json
 
 # Stage 2: Unprivileged Nginx static host & API reverse proxy
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 
 ARG GIT_SHA=dev
 ARG VERSION=2.0.0
