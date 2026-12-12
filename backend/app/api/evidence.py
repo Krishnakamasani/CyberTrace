@@ -1,14 +1,16 @@
 """Digital Evidence Acquisition & SHA-256 Chain of Custody API routes."""
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database.connection import get_db
 from app.models.evidence import Evidence
 from app.models.user import User
 from app.schemas.evidence import EvidenceOut, EvidenceVerifyRequest
 from app.security.authorization import require_permission
+from app.security.rate_limit import client_ip_from_request, rate_limiter
 from app.services.evidence_engine import (
     MAX_UPLOAD_BYTES,
     resolve_evidence,
@@ -45,6 +47,7 @@ def get_evidence(
 
 @router.post("/upload", response_model=EvidenceOut, status_code=status.HTTP_201_CREATED)
 async def upload_evidence(
+    request: Request,
     incident_id: str = Form(...),
     evidence_type: str = Form("ARTIFACT"),
     source: str = Form("SOC Upload"),
@@ -53,6 +56,11 @@ async def upload_evidence(
     db: Session = Depends(get_db),
 ):
     """Safely store an uploaded forensic artifact and compute 64 KiB chunked SHA-256."""
+    rate_limiter.check(
+        f"upload:{current_user.id}:{client_ip_from_request(request)}",
+        limit=settings.rate_limit_upload_per_min,
+        window_seconds=60,
+    )
     inc = resolve_incident(db, incident_id)
     if inc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import html
 import io
+import re
 from pathlib import Path
 from typing import Any
 
@@ -98,10 +100,10 @@ def generate_incident_pdf_dossier(
     story: list[Any] = []
 
     now = utc_now()
-    story.append(Paragraph(f"ThreatNexus SOC — {report_type}", styles["Title"]))
+    story.append(Paragraph(f"ThreatNexus SOC — {html.escape(str(report_type))}", styles["Title"]))
     story.append(
         Paragraph(
-            f"Generated UTC: {now.isoformat()} | Analyst: {actor.username} ({actor.role})",
+            f"Generated UTC: {html.escape(now.isoformat())} | Analyst: {html.escape(actor.username)} ({html.escape(actor.role)})",
             styles["Normal"],
         )
     )
@@ -178,7 +180,8 @@ def generate_incident_pdf_dossier(
 
     doc.build(story)
     pdf_bytes = buffer.getvalue()
-    filename = f"{incident.incident_id}_dossier.pdf"
+    safe_inc_id = re.sub(r"[^A-Za-z0-9._-]", "_", incident.incident_id)
+    filename = f"{safe_inc_id}_dossier.pdf"
 
     if persist_to_disk:
         GENERATED_REPORTS_DIR.mkdir(parents=True, exist_ok=True)

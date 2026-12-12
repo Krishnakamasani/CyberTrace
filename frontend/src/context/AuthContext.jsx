@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { services } from '../services';
+import { clearStoredAuth, getAuthToken, setAuthToken } from '../services/api';
 import { useToast } from './ToastContext';
 
 const AuthContext = createContext(null);
 
-const TOKEN_KEY = 'tn_auth_token';
 const USER_KEY = 'tn_auth_user';
 const LOGIN_AT_KEY = 'tn_auth_login_at';
 
@@ -12,7 +12,8 @@ function decodeJwtPayload(token) {
   try {
     const parts = String(token || '').split('.');
     if (parts.length < 2) return null;
-    return JSON.parse(atob(parts[1]));
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(base64));
   } catch {
     return null;
   }
@@ -20,17 +21,16 @@ function decodeJwtPayload(token) {
 
 function readInitialSession() {
   try {
-    const token = sessionStorage.getItem(TOKEN_KEY);
+    const token = getAuthToken();
     const userRaw = sessionStorage.getItem(USER_KEY);
     const loginAt = sessionStorage.getItem(LOGIN_AT_KEY);
     if (!token || !userRaw) return { user: null, token: null, loginAt: null, exp: null };
     const payload = decodeJwtPayload(token);
     if (!payload?.exp || payload.exp * 1000 <= Date.now()) {
-      sessionStorage.removeItem(TOKEN_KEY);
-      sessionStorage.removeItem(USER_KEY);
-      sessionStorage.removeItem(LOGIN_AT_KEY);
+      clearStoredAuth();
       return { user: null, token: null, loginAt: null, exp: null };
     }
+    setAuthToken(token);
     return {
       user: JSON.parse(userRaw),
       token,
@@ -43,8 +43,8 @@ function readInitialSession() {
 }
 
 /**
- * AuthContext holds demo JWT-shaped session state.
- * Note: UI RBAC gating is convenience only; the real FastAPI backend MUST enforce RBAC server-side (§7.3).
+ * AuthContext holds JWT session state in memory with sessionStorage fallback.
+ * Note: UI RBAC gating is convenience only; the FastAPI backend enforces RBAC server-side.
  */
 export function AuthProvider({ children }) {
   const { addToast } = useToast();
@@ -52,25 +52,31 @@ export function AuthProvider({ children }) {
   const [status, setStatus] = useState(session.user ? 'authenticated' : 'unauthenticated');
 
   const clearSession = useCallback(() => {
-    try {
-      sessionStorage.removeItem(TOKEN_KEY);
-      sessionStorage.removeItem(USER_KEY);
-      sessionStorage.removeItem(LOGIN_AT_KEY);
-    } catch {
-      // ignore storage errors
-    }
+    clearStoredAuth();
     setSession({ user: null, token: null, loginAt: null, exp: null });
     setStatus('unauthenticated');
   }, []);
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      clearSession();
+    };
+    window.addEventListener('tn:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('tn:unauthorized', onUnauthorized);
+  }, [clearSession]);
 
   const login = useCallback(async ({ email, password }) => {
     setStatus('loading');
     try {
       const res = await services.auth.login({ email, password });
       const payload = decodeJwtPayload(res.token);
-      const exp = payload?.exp ? payload.exp * 1000 : Date.now() + 4 * 3600 * 1000;
+      const exp = payload?.exp
+        ? payload.exp * 1000
+        : res.expiresAt
+          ? new Date(res.expiresAt).getTime()
+          : Date.now() + 4 * 3600 * 1000;
+      setAuthToken(res.token);
       try {
-        sessionStorage.setItem(TOKEN_KEY, res.token);
         sessionStorage.setItem(USER_KEY, JSON.stringify(res.user));
         sessionStorage.setItem(LOGIN_AT_KEY, res.loginAt);
       } catch {
@@ -89,25 +95,24 @@ export function AuthProvider({ children }) {
     try {
       await services.auth.logout(session.user);
     } catch {
-      // still clear client session even if mock error toggle is on
+      // still clear client session even if API is unreachable
     }
     clearSession();
   }, [clearSession, session.user]);
 
-  // Auto-logout when demo JWT expires
   useEffect(() => {
     if (!session.exp) return undefined;
     const msLeft = session.exp - Date.now();
     if (msLeft <= 0) {
       const immediateTimer = setTimeout(() => {
         clearSession();
-        addToast({ title: 'Session Expired', message: 'Your demo JWT session expired. Please sign in again.', tone: 'warning' });
+        addToast({ title: 'Session Expired', message: 'Your JWT session expired. Please sign in again.', tone: 'warning' });
       }, 0);
       return () => clearTimeout(immediateTimer);
     }
     const timer = setTimeout(() => {
       clearSession();
-      addToast({ title: 'Session Expired', message: 'Your demo JWT session expired. Please sign in again.', tone: 'warning' });
+      addToast({ title: 'Session Expired', message: 'Your JWT session expired. Please sign in again.', tone: 'warning' });
     }, msLeft);
     return () => clearTimeout(timer);
   }, [session.exp, clearSession, addToast]);

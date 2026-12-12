@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { env } from '../config/env';
 import { ROUTES } from '../config/routes';
 import { SCENARIO_META } from '../config/envHints';
 import { useAsync } from '../hooks/useAsync';
@@ -97,7 +98,7 @@ function buildAttackDag(tactics = [], techniques = [], incident) {
 export default function AttackPath() {
   useDocumentTitle('Attack Path');
   const [searchParams, setSearchParams] = useSearchParams();
-  const incidentParam = searchParams.get('incident') || SCENARIO_META.primaryIncidentId;
+  const incidentParam = searchParams.get('incident') || (env.useDemoData ? SCENARIO_META.primaryIncidentId : '');
 
   const { data, loading, error, retry } = useAsync(
     () => services.attackPath.get(incidentParam),
@@ -166,7 +167,7 @@ export default function AttackPath() {
     <div className="space-y-4">
       <PageHeader
         title="MITRE Kill-Chain Attack Path"
-        subtitle={`Acyclic progression DAG for ${data?.incident?.incidentId || 'INC-2026-0042'} across 14 Enterprise tactics`}
+        subtitle={`Acyclic progression DAG for ${data?.incident?.incidentId || 'selected incident'} across 14 Enterprise tactics`}
         breadcrumbs={[{ label: 'Intelligence' }, { label: 'Attack Path' }]}
         actions={
           <label className="flex items-center gap-2 text-xs text-text-secondary">
@@ -193,7 +194,7 @@ export default function AttackPath() {
           <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
             14 Enterprise Tactics Kill-Chain Order (Dimmed = Not Observed in Incident)
           </span>
-          <DemoBadge />
+          {(env.useDemoData || data?.isSynthetic) && <DemoBadge />}
         </div>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 md:grid-cols-7 xl:grid-cols-14">
           {(data?.tactics || []).map((tac) => {

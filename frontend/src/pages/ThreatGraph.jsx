@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { env } from '../config/env';
 import { SCENARIO_META } from '../config/envHints';
 import { useAsync } from '../hooks/useAsync';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { services } from '../services';
-import { ErrorState, Loading, SearchBar } from '../components/common';
+import { BackendGapState, ErrorState, Loading, SearchBar } from '../components/common';
 import { GraphCanvas, GraphLegend, NodeDetailsPanel } from '../components/graphs';
 import { PageHeader } from '../components/layout';
 
@@ -13,7 +14,7 @@ const ENTITY_TYPES = ['IOC', 'ThreatIntel', 'Event', 'Asset', 'User', 'Incident'
 export default function ThreatGraph() {
   useDocumentTitle('Threat Graph');
   const [searchParams, setSearchParams] = useSearchParams();
-  const iocParam = searchParams.get('ioc') || SCENARIO_META.primaryIocId;
+  const iocParam = searchParams.get('ioc') || (env.useDemoData ? SCENARIO_META.primaryIocId : '');
 
   const { data, loading, error, retry } = useAsync(
     () => services.graph.getThreatGraph(iocParam),
@@ -137,7 +138,7 @@ export default function ThreatGraph() {
     <div className="space-y-4">
       <PageHeader
         title="Interactive Threat Graph"
-        subtitle={`Entity correlation graph centered on ${data?.focusIoc?.normalizedValue || '185.234.72.19'} → assets, users, events, intel, and incidents`}
+        subtitle={`Entity correlation graph centered on ${data?.focusIoc?.normalizedValue || 'selected IOC'} -> assets, intel, and incidents`}
         breadcrumbs={[{ label: 'Intelligence' }, { label: 'Threat Graph' }]}
         actions={
           <label className="flex items-center gap-2 text-xs text-text-secondary">
@@ -168,6 +169,14 @@ export default function ThreatGraph() {
           className="w-56"
         />
       </div>
+
+      {data?.graphGap && (
+        <BackendGapState
+          title="Partial Graph Assembly"
+          endpoint={data.graphGap}
+          description="Nodes and edges are assembled client-side from /api/iocs, /api/intelligence, /api/incidents, and /api/investigation; raw Event and User edges await a dedicated graph endpoint."
+        />
+      )}
 
       <p className="text-[11px] text-text-secondary md:hidden">
         Best experienced on desktop; pinch/drag to pan and zoom on touch devices.

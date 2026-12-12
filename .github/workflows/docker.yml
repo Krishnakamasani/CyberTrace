@@ -1,0 +1,79 @@
+name: ThreatNexus Docker Packaging & Smoke Verification
+
+on:
+  push:
+    branches:
+      - main
+      - "release/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  docker-verify:
+    name: Compose, Hadolint, Build & Container Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      POSTGRES_DB: threatnexus
+      POSTGRES_USER: threatnexus
+      POSTGRES_PASSWORD: ci_throwaway_docker_pg_password
+      JWT_SECRET: ci-throwaway-docker-jwt-secret-key-min-32-chars
+      HTTP_PORT: "18080"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Lint Dockerfiles with hadolint
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: backend/Dockerfile
+
+      - name: Lint frontend Dockerfile with hadolint
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: frontend/Dockerfile
+
+      - name: Validate Compose configurations
+        run: |
+          cp .env.example .env
+          sed -i "s/replace-with-strong-postgres-password/${POSTGRES_PASSWORD}/g" .env
+          sed -i "s/replace-with-at-least-32-chars-random-secret-key/${JWT_SECRET}/g" .env
+          docker compose config -q
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
+
+      - name: Build tagged images and verify OCI revision labels
+        run: |
+          chmod +x scripts/build-images.sh scripts/verify.sh
+          ./scripts/build-images.sh
+          GIT_SHA=$(git rev-parse HEAD)
+          BE_REV=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' threatnexus-backend:latest)
+          FE_REV=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' threatnexus-frontend:latest)
+          test "${BE_REV}" = "${GIT_SHA}"
+          test "${FE_REV}" = "${GIT_SHA}"
+
+      - name: Run container smoke & persistence verification
+        run: ./scripts/verify.sh --no-scans --skip-e2e
+
+      - name: Upload container logs on failure
+        if: failure()
+        run: docker compose -p threatnexus-verify logs --no-color > compose-verify.log || true
+
+      - name: Archive verify log artifact on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-verify-logs
+          path: compose-verify.log
+          if-no-files-found: ignore

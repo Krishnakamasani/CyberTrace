@@ -1,6 +1,7 @@
 """Tests for Plane-Grouped Noisy-OR Correlation, MITRE Kill-Chain, and 5-Scenario Seed."""
 
 from fastapi.testclient import TestClient
+from scripts.seed_database import seed_all
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,7 +11,6 @@ from app.models.incident import Incident
 from app.models.ioc import IOC
 from app.services.correlation_engine import compute_noisy_or
 from app.services.mitre_engine import compute_mitre_confidence, map_text_to_techniques, sort_attack_path
-from scripts.seed_database import seed_all
 from tests.conftest import login_and_get_headers
 
 

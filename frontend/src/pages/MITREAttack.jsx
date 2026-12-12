@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronRight, ExternalLink, Grid3x3 } from 'lucide-react';
+import { env } from '../config/env';
 import { useAsync } from '../hooks/useAsync';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { services } from '../services';
@@ -54,7 +55,11 @@ export default function MITREAttack() {
     <div className="space-y-4">
       <PageHeader
         title="MITRE ATT&CK Enterprise Matrix"
-        subtitle="Synthetic subset (v16-aligned) across all 14 tactics with observed incident telemetry"
+        subtitle={
+          env.useDemoData
+            ? 'Synthetic subset (v16-aligned) across all 14 tactics with observed incident telemetry'
+            : 'Canonical 14-tactic MITRE matrix with live DB-evidenced incident coverage'
+        }
         breadcrumbs={[{ label: 'Intelligence' }, { label: 'MITRE ATT&CK' }]}
         actions={
           <a
@@ -90,7 +95,7 @@ export default function MITREAttack() {
           </label>
         </div>
         <div className="flex items-center gap-2 text-xs text-text-secondary">
-          <DemoBadge label="SYNTHETIC MITRE SUBSET" />
+          {(env.useDemoData || data?.isSynthetic) && <DemoBadge label="SYNTHETIC MITRE SUBSET" />}
           <span className="font-mono">{filteredTechs.length} / {techniques.length} techniques</span>
         </div>
       </div>

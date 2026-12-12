@@ -5,6 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from detection.parsers.csv_parser import parse_csv_logs
+from detection.parsers.json_parser import parse_json_logs
+from detection.parsers.log_parser import parse_raw_logs
+from forensics.parsers.browser_artifacts import parse_browser_artifacts
+from forensics.parsers.linux_logs import parse_linux_logs
+from forensics.parsers.windows_events import parse_windows_events
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,12 +21,6 @@ from app.models.evidence import Evidence
 from app.models.incident import Incident, ResponseAction
 from app.models.user import User
 from app.services.audit_service import record_audit_log
-from detection.parsers.csv_parser import parse_csv_logs
-from detection.parsers.json_parser import parse_json_logs
-from detection.parsers.log_parser import parse_raw_logs
-from forensics.parsers.browser_artifacts import parse_browser_artifacts
-from forensics.parsers.linux_logs import parse_linux_logs
-from forensics.parsers.windows_events import parse_windows_events
 
 
 def inspect_evidence_artifact(

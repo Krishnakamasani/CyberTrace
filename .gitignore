@@ -1,10 +1,39 @@
+# Python
 __pycache__/
 *.py[cod]
+*.pyo
 .venv/
 venv/
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage.xml
+
+# Node / Frontend
 node_modules/
 dist/
-.env
-*.log
-.pytest_cache/
 coverage/
+playwright-report/
+test-results/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Runtime Storage, Logs & DB Dumps
+*.log
+*.dump
+*.sql.gz
+*.bak
+evidence/storage/*
+!evidence/storage/.gitkeep
+reports/generated/*
+!reports/generated/.gitkeep
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

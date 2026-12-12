@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, KeyRound, Shield } from 'lucide-react';
+import { env } from '../config/env';
 import { ROUTES } from '../config/routes';
 import { useAuth } from '../context/AuthContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -10,6 +11,7 @@ import { Spinner } from '../components/common';
 const DEMO_USERS = [
   { role: 'ADMIN', email: 'admin@threatnexus.demo', pass: 'Admin#Demo1', desc: 'Full console + API settings + audit log' },
   { role: 'ANALYST', email: 'analyst@threatnexus.demo', pass: 'Analyst#Demo1', desc: 'Investigations, lifecycle transitions, reports' },
+  { role: 'RESPONDER', email: 'responder@threatnexus.demo', pass: 'Responder#Demo1', desc: 'Containment actions & evidence custody' },
   { role: 'VIEWER', email: 'viewer@threatnexus.demo', pass: 'Viewer#Demo1', desc: 'Read-only SOC visibility' },
 ];
 
@@ -19,8 +21,8 @@ export default function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const [email, setEmail] = useState('analyst@threatnexus.demo');
-  const [password, setPassword] = useState('Analyst#Demo1');
+  const [email, setEmail] = useState(env.useDemoData ? 'analyst@threatnexus.demo' : '');
+  const [password, setPassword] = useState(env.useDemoData ? 'Analyst#Demo1' : '');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [authError, setAuthError] = useState('');
@@ -41,9 +43,7 @@ export default function Login() {
     const nextErrors = {};
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
-      nextErrors.email = 'Email address is required.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      nextErrors.email = 'Enter a valid email address.';
+      nextErrors.email = 'Email address or username is required.';
     }
 
     if (!password) {
@@ -76,7 +76,7 @@ export default function Login() {
       const target = nextRaw && nextRaw.startsWith('/') ? nextRaw : ROUTES.DASHBOARD;
       navigate(target, { replace: true });
     } catch (err) {
-      setAuthError(err?.message || 'Invalid credentials');
+      setAuthError(err?.message || 'Invalid credentials.');
     } finally {
       setSubmitting(false);
     }
@@ -95,12 +95,12 @@ export default function Login() {
               <p className="text-xs text-text-secondary">IOC Detection • Investigation • Digital Forensics</p>
             </div>
           </div>
-          <DemoBadge />
+          {env.useDemoData && <DemoBadge />}
         </div>
 
         {reasonExpired && (
           <div className="mb-4 rounded border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning" role="status">
-            Your demo session expired. Sign in again to continue.
+            Your session expired. Sign in again to continue.
           </div>
         )}
 
@@ -113,15 +113,16 @@ export default function Login() {
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label htmlFor="login-email" className="mb-1 block text-xs font-medium text-text-primary">
-              Email Address
+              Email or Username
             </label>
             <input
               ref={emailRef}
               id="login-email"
-              type="email"
-              autoComplete="email"
+              type="text"
+              autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              placeholder="analyst@threatnexus.local"
               aria-invalid={Boolean(errors.email)}
               aria-describedby={errors.email ? 'login-email-err' : undefined}
               className="w-full rounded-md border border-border bg-bg-surface px-3 py-2 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
@@ -175,39 +176,38 @@ export default function Login() {
           </button>
         </form>
 
-        <div className="mt-5 rounded-md border border-border bg-bg-surface/70 p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-              <KeyRound size={14} aria-hidden="true" />
-              Demo Accounts (DEMO)
-            </span>
-            <span className="text-[10px] text-text-secondary">Click to autofill</span>
+        {env.useDemoData && (
+          <div className="mt-5 rounded-md border border-border bg-bg-surface/70 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+                <KeyRound size={14} aria-hidden="true" />
+                Demo Accounts (DEMO)
+              </span>
+              <span className="text-[10px] text-text-secondary">Click to autofill</span>
+            </div>
+            <div className="space-y-1.5">
+              {DEMO_USERS.map((u) => (
+                <button
+                  key={u.role}
+                  type="button"
+                  onClick={() => {
+                    setEmail(u.email);
+                    setPassword(u.pass);
+                    setErrors({});
+                    setAuthError('');
+                  }}
+                  className="flex w-full items-center justify-between rounded border border-border/80 bg-bg-card px-2.5 py-1.5 text-left text-[11px] transition-colors duration-150 hover:border-accent-primary"
+                >
+                  <div>
+                    <span className="font-mono font-semibold text-accent-primary">{u.role}</span>
+                    <span className="ml-2 text-text-secondary">{u.email}</span>
+                  </div>
+                  <span className="hidden text-[10px] text-text-secondary sm:inline">{u.desc}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="space-y-1.5">
-            {DEMO_USERS.map((u) => (
-              <button
-                key={u.role}
-                type="button"
-                onClick={() => {
-                  setEmail(u.email);
-                  setPassword(u.pass);
-                  setErrors({});
-                  setAuthError('');
-                }}
-                className="flex w-full items-center justify-between rounded border border-border/80 bg-bg-card px-2.5 py-1.5 text-left text-[11px] transition-colors duration-150 hover:border-accent-primary"
-              >
-                <div>
-                  <span className="font-mono font-semibold text-accent-primary">{u.role}</span>
-                  <span className="ml-2 text-text-secondary">{u.email}</span>
-                </div>
-                <span className="hidden text-[10px] text-text-secondary sm:inline">{u.desc}</span>
-              </button>
-            ))}
-          </div>
-          <p className="mt-2 text-[11px] text-text-secondary">
-            Demo credentials, no real authentication. Session stored in <code className="font-mono">sessionStorage</code> as a synthetic JWT.
-          </p>
-        </div>
+        )}
       </div>
     </div>
   );

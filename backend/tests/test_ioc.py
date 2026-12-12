@@ -1,13 +1,13 @@
 """Tests for regex/IDNA/RFC IOC detection, normalization, and ON CONFLICT upsert."""
 
-from fastapi.testclient import TestClient
-
-from app.services.ioc_engine import detect_iocs_in_text, normalize_and_validate_ioc
 from detection.detectors.domain_detector import validate_domain
 from detection.detectors.email_detector import validate_email
 from detection.detectors.hash_detector import validate_hash
 from detection.detectors.ip_detector import validate_ip
 from detection.detectors.url_detector import validate_url
+from fastapi.testclient import TestClient
+
+from app.services.ioc_engine import detect_iocs_in_text, normalize_and_validate_ioc
 from tests.conftest import login_and_get_headers
 
 

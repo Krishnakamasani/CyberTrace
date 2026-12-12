@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CheckCircle2, Clock, Edit3, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { env } from '../config/env';
 import { PLANES, RISK_CAPS } from '../config/scoringConfig';
 import { ROUTES } from '../config/routes';
 import { SCENARIO_META } from '../config/envHints';
@@ -47,7 +48,9 @@ export default function Investigation() {
   const { useUtc } = useTheme();
   const { addToast } = useToast();
 
-  const targetId = incidentId || SCENARIO_META.primaryIncidentId;
+  const targetId = incidentId || (env.useDemoData ? SCENARIO_META.primaryIncidentId : '');
+  const [aiResult, setAiResult] = useState(null);
+  const [orchestrating, setOrchestrating] = useState(false);
 
   const { data, loading, error, retry } = useAsync(
     () => services.investigation.get(targetId),
@@ -150,6 +153,20 @@ export default function Investigation() {
     }
   };
 
+  const handleOrchestrate = async () => {
+    if (!incident || env.useDemoData) return;
+    setOrchestrating(true);
+    try {
+      const res = await services.investigation.orchestrate(incident.incidentId, '');
+      setAiResult(res);
+      addToast({ title: 'AI Orchestration Complete', message: 'Partitioned workers returned verdicts.', tone: 'success' });
+    } catch (err) {
+      addToast({ title: 'Orchestration Failed', message: err?.message || 'Error', tone: 'critical' });
+    } finally {
+      setOrchestrating(false);
+    }
+  };
+
   if (error) return <ErrorState error={error} onRetry={retry} />;
   if (loading && !data) return <Loading cards={3} rows={6} />;
 
@@ -190,25 +207,48 @@ export default function Investigation() {
         }
       />
 
-      {/* Simulated AI Verdict Banner (§9.8) */}
       <section className="rounded-lg border border-accent-secondary/40 bg-accent-secondary/10 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles size={16} className="text-accent-secondary" aria-hidden="true" />
             <h2 className="text-xs font-semibold uppercase tracking-wider text-accent-secondary">
-              {data.aiVerdict?.label || 'SIMULATED AI (DEMO / SYNTHETIC INTELLIGENCE)'}
+              {data.aiVerdict?.label || 'MULTI-AGENT AI ORCHESTRATION & NOISY-OR CORRELATION'}
             </h2>
-            <SimulatedBadge />
-            <DemoBadge />
+            {env.useDemoData && (
+              <>
+                <SimulatedBadge />
+                <DemoBadge />
+              </>
+            )}
           </div>
-          <span className="font-mono text-xs font-semibold text-text-primary">
-            Corroboration P(incident): {noisyOr?.score}%
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-xs font-semibold text-text-primary">
+              Corroboration P(incident): {noisyOr?.score ?? 0}%
+            </span>
+            {!env.useDemoData && (
+              <RoleGate allowedRoles={['ADMIN', 'ANALYST', 'RESPONDER']}>
+                <button
+                  type="button"
+                  disabled={orchestrating}
+                  onClick={handleOrchestrate}
+                  className="rounded border border-accent-secondary/60 bg-accent-secondary/20 px-2.5 py-1 text-[11px] font-semibold text-accent-secondary hover:bg-accent-secondary/30 disabled:opacity-50"
+                >
+                  {orchestrating ? 'Running Workers...' : 'Run AI Orchestrator'}
+                </button>
+              </RoleGate>
+            )}
+          </div>
         </div>
-        <p className="mt-2 text-xs text-text-primary">{data.aiVerdict?.summary}</p>
-        <p className="mt-1 text-[11px] text-text-secondary">
-          Next recommended step (simulated): <strong className="text-text-primary">{data.aiVerdict?.recommendedNext}</strong>
-        </p>
+        {aiResult ? (
+          <p className="mt-2 text-xs text-text-primary">
+            Workers executed: {Object.keys(aiResult.workers || {}).join(', ')} — Verdict:{' '}
+            <strong>{aiResult.workers?.IncidentTriage?.recommended_stage || 'Triaged'}</strong>
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-text-primary">
+            {data.aiVerdict?.summary || `Correlated ${data.iocs?.length || 0} IOC(s), ${data.assets?.length || 0} asset(s), and ${data.evidence?.length || 0} evidence artifact(s).`}
+          </p>
+        )}
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

@@ -1,14 +1,18 @@
 import { AlertOctagon, RotateCcw } from 'lucide-react';
+import { UnauthorizedState } from './UnauthorizedState';
 
 /**
- * Standard error state panel with retry action.
- * @param {{ error?: { message?: string, code?: string } | Error | string | null, onRetry?: () => void, title?: string }} props
+ * Standard error state panel with retry action and distinct 403 Forbidden handling.
  */
 export function ErrorState({
   error,
   onRetry,
   title = 'Unable to load ThreatNexus data',
 }) {
+  if (error && typeof error === 'object' && (error.status === 403 || error.kind === 'forbidden')) {
+    return <UnauthorizedState message={error.message} />;
+  }
+
   const message =
     typeof error === 'string'
       ? error
