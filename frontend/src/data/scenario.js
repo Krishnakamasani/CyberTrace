@@ -167,11 +167,10 @@ function buildAllIocs() {
   // Generate 54 more deterministic IOCs across ipv4, ipv6, domain, url, md5, sha1, sha256, email (total 65 >= 60)
   for (let i = 0; i < 54; i += 1) {
     const kindIdx = i % 8;
-    const octetA = 192 + (i % 3) * 6;
     const hostPick = [MOCK_ASSETS[i % MOCK_ASSETS.length].id];
     if (i % 4 === 0) hostPick.push(MOCK_ASSETS[(i + 3) % MOCK_ASSETS.length].id);
 
-    let val = '';
+    let val;
     if (kindIdx === 0) val = `198.51.100.${10 + i}`;
     else if (kindIdx === 1) val = `2001:db8:85a3::${(100 + i).toString(16)}`;
     else if (kindIdx === 2) val = `beacon-${i + 10}.synthetic-intel.example`;

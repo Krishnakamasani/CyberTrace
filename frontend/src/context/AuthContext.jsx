@@ -99,9 +99,11 @@ export function AuthProvider({ children }) {
     if (!session.exp) return undefined;
     const msLeft = session.exp - Date.now();
     if (msLeft <= 0) {
-      clearSession();
-      addToast({ title: 'Session Expired', message: 'Your demo JWT session expired. Please sign in again.', tone: 'warning' });
-      return undefined;
+      const immediateTimer = setTimeout(() => {
+        clearSession();
+        addToast({ title: 'Session Expired', message: 'Your demo JWT session expired. Please sign in again.', tone: 'warning' });
+      }, 0);
+      return () => clearTimeout(immediateTimer);
     }
     const timer = setTimeout(() => {
       clearSession();
