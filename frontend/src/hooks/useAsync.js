@@ -5,6 +5,11 @@ export function useAsync(asyncFn, deps = [], { immediate = true } = {}) {
   const [loading, setLoading] = useState(immediate);
   const [error, setError] = useState(null);
   const mountedRef = useRef(true);
+  const fnRef = useRef(asyncFn);
+
+  useEffect(() => {
+    fnRef.current = asyncFn;
+  });
 
   useEffect(() => {
     mountedRef.current = true;
@@ -17,7 +22,7 @@ export function useAsync(asyncFn, deps = [], { immediate = true } = {}) {
     setLoading(true);
     setError(null);
     try {
-      const result = await asyncFn(...args);
+      const result = await fnRef.current(...args);
       if (mountedRef.current) {
         setData(result);
         setLoading(false);
@@ -30,14 +35,22 @@ export function useAsync(asyncFn, deps = [], { immediate = true } = {}) {
       }
       return null;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, []);
+
+  const depsKey = JSON.stringify(deps);
 
   useEffect(() => {
-    if (immediate) {
-      execute();
-    }
-  }, [execute, immediate]);
+    if (!immediate) return undefined;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        execute();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [execute, immediate, depsKey]);
 
   return { data, setData, loading, error, retry: execute, execute };
 }

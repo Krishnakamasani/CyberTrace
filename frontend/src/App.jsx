@@ -1,1 +1,16 @@
-export default function App(){return <main><h1>ThreatNexus</h1><p>IOC Detection • Incident Response • Digital Forensics</p></main>}
+import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
+import { ToastProvider } from './context/ToastContext';
+import { AppRoutes } from './routes/AppRoutes';
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </ToastProvider>
+    </ThemeProvider>
+  );
+}
