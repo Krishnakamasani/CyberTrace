@@ -271,7 +271,7 @@ export default function IOCExplorer() {
                 <Link
                   to={`/iocs/${row.id}`}
                   onClick={(e) => e.stopPropagation()}
-                  className="max-w-[230px] truncate font-mono font-semibold text-accent-primary hover:underline"
+                  className="block max-w-[220px] truncate font-mono font-semibold text-accent-primary hover:underline"
                   title={row.normalizedValue}
                 >
                   {row.normalizedValue}

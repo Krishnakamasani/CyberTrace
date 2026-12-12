@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { applyEdgeChanges, applyNodeChanges } from '@xyflow/react';
 import { ROUTES } from '../config/routes';
 import { SCENARIO_META } from '../config/envHints';
 import { useAsync } from '../hooks/useAsync';
@@ -128,7 +127,8 @@ export default function AttackPath() {
       setDagOverrides((prev) => {
         const baseNodes = prev.key === dagKey && prev.nodes ? prev.nodes : initialDag.nodes;
         const baseEdges = prev.key === dagKey && prev.edges ? prev.edges : initialDag.edges;
-        return { key: dagKey, nodes: applyNodeChanges(changes, baseNodes), edges: baseEdges };
+        const nextNodes = typeof changes?.applyTo === 'function' ? changes.applyTo(baseNodes) : baseNodes;
+        return { key: dagKey, nodes: nextNodes, edges: baseEdges };
       }),
     [dagKey, initialDag]
   );
@@ -137,7 +137,8 @@ export default function AttackPath() {
       setDagOverrides((prev) => {
         const baseNodes = prev.key === dagKey && prev.nodes ? prev.nodes : initialDag.nodes;
         const baseEdges = prev.key === dagKey && prev.edges ? prev.edges : initialDag.edges;
-        return { key: dagKey, nodes: baseNodes, edges: applyEdgeChanges(changes, baseEdges) };
+        const nextEdges = typeof changes?.applyTo === 'function' ? changes.applyTo(baseEdges) : baseEdges;
+        return { key: dagKey, nodes: baseNodes, edges: nextEdges };
       }),
     [dagKey, initialDag]
   );

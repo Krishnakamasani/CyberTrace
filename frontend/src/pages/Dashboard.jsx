@@ -162,7 +162,8 @@ export default function Dashboard() {
                       <Link
                         to={`/iocs/${row.id}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="font-mono font-semibold text-accent-primary hover:underline"
+                        title={row.normalizedValue}
+                        className="block max-w-[180px] truncate font-mono font-semibold text-accent-primary hover:underline"
                       >
                         {row.normalizedValue}
                       </Link>
