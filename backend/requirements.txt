@@ -2,7 +2,7 @@
 # Security note: Uses PyJWT[crypto] (avoids python-jose CVEs) and bcrypt directly (avoids unmaintained passlib).
 fastapi>=0.115.6
 uvicorn[standard]>=0.32.1
-sqlalchemy>=2.0.36
+sqlalchemy>=2.1.10
 alembic>=1.14.0
 psycopg[binary]>=3.2.3
 pydantic>=2.10.3
