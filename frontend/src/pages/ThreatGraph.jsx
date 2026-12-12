@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { applyEdgeChanges, applyNodeChanges } from '@xyflow/react';
 import { SCENARIO_META } from '../config/envHints';
 import { useAsync } from '../hooks/useAsync';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -41,7 +40,8 @@ export default function ThreatGraph() {
       setGraphOverrides((prev) => {
         const baseNodes = prev.key === graphKey && prev.nodes ? prev.nodes : data?.nodes || [];
         const baseEdges = prev.key === graphKey && prev.edges ? prev.edges : data?.edges || [];
-        return { key: graphKey, nodes: applyNodeChanges(changes, baseNodes), edges: baseEdges };
+        const nextNodes = typeof changes?.applyTo === 'function' ? changes.applyTo(baseNodes) : baseNodes;
+        return { key: graphKey, nodes: nextNodes, edges: baseEdges };
       }),
     [graphKey, data]
   );
@@ -50,7 +50,8 @@ export default function ThreatGraph() {
       setGraphOverrides((prev) => {
         const baseNodes = prev.key === graphKey && prev.nodes ? prev.nodes : data?.nodes || [];
         const baseEdges = prev.key === graphKey && prev.edges ? prev.edges : data?.edges || [];
-        return { key: graphKey, nodes: baseNodes, edges: applyEdgeChanges(changes, baseEdges) };
+        const nextEdges = typeof changes?.applyTo === 'function' ? changes.applyTo(baseEdges) : baseEdges;
+        return { key: graphKey, nodes: baseNodes, edges: nextEdges };
       }),
     [graphKey, data]
   );
