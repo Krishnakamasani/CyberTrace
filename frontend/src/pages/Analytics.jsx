@@ -13,6 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { env } from '../config/env';
 import { INCIDENT_THRESHOLD } from '../config/scoringConfig';
 import { useAsync } from '../hooks/useAsync';
 import { useDateRange } from '../hooks/useDateRange';
@@ -28,7 +29,7 @@ import {
   SeverityDistributionChart,
   ThreatActivityChart,
 } from '../components/charts';
-import { DateRangePicker, ErrorState, Loading, Modal } from '../components/common';
+import { BackendGapState, DateRangePicker, ErrorState, Loading, Modal } from '../components/common';
 import { PageHeader } from '../components/layout';
 
 const ANALYTICS_VIEWS = [
@@ -102,7 +103,11 @@ export default function Analytics() {
     <div className="space-y-4">
       <PageHeader
         title="SOC Analytics & Telemetry Metrics"
-        subtitle="Nine synthetic analytical views plus live mathematical scoring methodology visualizations"
+        subtitle={
+          env.useDemoData
+            ? 'Nine synthetic analytical views plus live mathematical scoring methodology visualizations'
+            : 'Real FastAPI overview metrics plus mathematical scoring methodology visualizations'
+        }
         breadcrumbs={[{ label: 'Insights' }, { label: 'Analytics' }]}
         actions={
           <>
@@ -152,44 +157,61 @@ export default function Analytics() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {show('activity') && <ThreatActivityChart data={data?.series || []} />}
+        {show('activity') &&
+          (data?.trendsGap ? (
+            <BackendGapState title="Threat Activity Time-Series Unavailable" endpoint={data.trendsGap} />
+          ) : (
+            <ThreatActivityChart data={data?.series || []} />
+          ))}
         {show('iocTypes') && <IOCDistributionChart data={data?.iocTypeCounts || []} />}
         {show('severity') && <SeverityDistributionChart data={data?.severityCounts || []} />}
-        {show('resolution') && (
-          <RiskTrendChart
-            data={data?.series || []}
-            title="Incident Resolution Trends"
-            subtitle="Daily incidents opened vs. closed (count)"
-            series={[
-              { key: 'incidentsOpened', label: 'Opened', color: 'var(--tn-warning)', unit: 'incidents' },
-              { key: 'incidentsClosed', label: 'Closed', color: 'var(--tn-success)', unit: 'incidents' },
-            ]}
-          />
-        )}
-        {show('risk') && (
-          <RiskTrendChart
-            data={data?.series || []}
-            title="Risk Score Trends"
-            subtitle="Mean daily synthetic IOC risk score (0–100 pts)"
-            series={[{ key: 'avgRisk', label: 'Average Risk', color: 'var(--tn-critical)', unit: 'pts' }]}
-          />
-        )}
-        {show('mttd') && (
-          <RiskTrendChart
-            data={data?.series || []}
-            title="Mean Time to Detect (MTTD)"
-            subtitle="Average detection latency (minutes)"
-            series={[{ key: 'mttdMinutes', label: 'MTTD', color: 'var(--tn-accent-primary)', unit: 'min' }]}
-          />
-        )}
-        {show('mttr') && (
-          <RiskTrendChart
-            data={data?.series || []}
-            title="Mean Time to Respond (MTTR)"
-            subtitle="Average containment/resolution duration (hours)"
-            series={[{ key: 'mttrHours', label: 'MTTR', color: 'var(--tn-accent-secondary)', unit: 'hrs' }]}
-          />
-        )}
+        {show('resolution') &&
+          (data?.trendsGap ? (
+            <BackendGapState title="Incident Resolution Time-Series Unavailable" endpoint={data.trendsGap} />
+          ) : (
+            <RiskTrendChart
+              data={data?.series || []}
+              title="Incident Resolution Trends"
+              subtitle="Daily incidents opened vs. closed (count)"
+              series={[
+                { key: 'incidentsOpened', label: 'Opened', color: 'var(--tn-warning)', unit: 'incidents' },
+                { key: 'incidentsClosed', label: 'Closed', color: 'var(--tn-success)', unit: 'incidents' },
+              ]}
+            />
+          ))}
+        {show('risk') &&
+          (data?.trendsGap ? (
+            <BackendGapState title="Risk Score Time-Series Unavailable" endpoint={data.trendsGap} />
+          ) : (
+            <RiskTrendChart
+              data={data?.series || []}
+              title="Risk Score Trends"
+              subtitle="Mean daily synthetic IOC risk score (0–100 pts)"
+              series={[{ key: 'avgRisk', label: 'Average Risk', color: 'var(--tn-critical)', unit: 'pts' }]}
+            />
+          ))}
+        {show('mttd') &&
+          (data?.trendsGap ? (
+            <BackendGapState title="MTTD Time-Series Unavailable" endpoint={data.trendsGap} />
+          ) : (
+            <RiskTrendChart
+              data={data?.series || []}
+              title="Mean Time to Detect (MTTD)"
+              subtitle="Average detection latency (minutes)"
+              series={[{ key: 'mttdMinutes', label: 'MTTD', color: 'var(--tn-accent-primary)', unit: 'min' }]}
+            />
+          ))}
+        {show('mttr') &&
+          (data?.trendsGap ? (
+            <BackendGapState title="MTTR Time-Series Unavailable" endpoint={data.trendsGap} />
+          ) : (
+            <RiskTrendChart
+              data={data?.series || []}
+              title="Mean Time to Respond (MTTR)"
+              subtitle="Average containment/resolution duration (hours)"
+              series={[{ key: 'mttrHours', label: 'MTTR', color: 'var(--tn-accent-secondary)', unit: 'hrs' }]}
+            />
+          ))}
         {show('intel') && (
           <ChartCard
             title="Threat Intelligence Distribution"

@@ -24,7 +24,7 @@ def analyze_pcap_file(path: Path) -> dict[str, Any]:
         return {"ok": False, "error": "PCAP exceeds 50 MiB safety limit.", "flows": []}
 
     try:
-        from scapy.all import DNS, DNSQR, IP, IPv6, TCP, UDP, rdpcap  # type: ignore
+        from scapy.all import DNS, DNSQR, IP, TCP, UDP, IPv6, rdpcap  # type: ignore
 
         packets = rdpcap(str(path), count=MAX_PACKETS_INSPECTED)
     except Exception as exc:
@@ -85,7 +85,7 @@ def analyze_pcap_file(path: Path) -> dict[str, Any]:
                 cleaned = str(qname).rstrip(".").strip()
                 if cleaned:
                     dns_queries.add(cleaned)
-        except Exception:
+        except (AttributeError, TypeError, ValueError):
             continue
 
     extracted_iocs: list[dict[str, Any]] = []

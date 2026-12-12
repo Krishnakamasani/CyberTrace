@@ -1,3 +1,4 @@
+export { BackendGapState } from './BackendGapState';
 export { CopyButton } from './CopyButton';
 export { ConfirmationModal } from './ConfirmationModal';
 export { DataTable } from './DataTable';
@@ -17,3 +18,4 @@ export { Tabs } from './Tabs';
 export { Timeline } from './Timeline';
 export { ToastViewport } from './Toast';
 export { Tooltip } from './Tooltip';
+export { UnauthorizedState } from './UnauthorizedState';

@@ -1,3 +1,8 @@
-# pull_request_template.md
+## Summary
+<!-- Describe what changed and why -->
 
-ThreatNexus documentation scaffold.
+## Verification
+- [ ] `ruff check` & `pytest` (with PostgreSQL)
+- [ ] `npm run lint`, `vitest run`, `npm run build`
+- [ ] `docker compose config` & container smoke check (if infrastructure changed)
+- [ ] No secrets, credentials, or `.env` files committed

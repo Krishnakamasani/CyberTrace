@@ -4,15 +4,15 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from forensics.parsers.browser_artifacts import parse_browser_artifacts
+from forensics.parsers.linux_logs import parse_linux_logs
+from forensics.parsers.windows_events import parse_windows_events
 from scapy.all import DNS, DNSQR, IP, TCP, UDP, wrpcap
+from scripts.seed_database import seed_all
 from sqlalchemy.orm import Session
 
 from app.integrations.scapy import analyze_pcap_file
 from app.integrations.yara import scan_bytes_with_yara
-from forensics.parsers.browser_artifacts import parse_browser_artifacts
-from forensics.parsers.linux_logs import parse_linux_logs
-from forensics.parsers.windows_events import parse_windows_events
-from scripts.seed_database import seed_all
 from tests.conftest import login_and_get_headers
 
 

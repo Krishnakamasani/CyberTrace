@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, CheckSquare, Plus, RotateCcw, SearchCode, Square } from 'lucide-react';
+import { env } from '../config/env';
 import { ROUTES } from '../config/routes';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -162,15 +163,15 @@ export default function IncidentDetails() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold text-text-primary">7-Stage Incident Lifecycle</h2>
-            <DemoBadge />
+            {env.useDemoData && <DemoBadge />}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {lifecycle.nextStage && (
-              <RoleGate allowedRoles={['ADMIN', 'ANALYST']}>
+              <RoleGate allowedRoles={['ADMIN', 'ANALYST', 'RESPONDER']}>
                 <button
                   type="button"
-                  disabled={!lifecycle.canAdvance}
+                  disabled={env.useDemoData ? !lifecycle.canAdvance : transitioning}
                   onClick={() => setConfirmOpen(true)}
                   className="inline-flex items-center gap-1.5 rounded-md border border-accent-primary/60 bg-accent-primary px-3 py-1.5 text-xs font-semibold text-bg-base transition-colors duration-150 hover:bg-accent-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
                 >
@@ -181,7 +182,7 @@ export default function IncidentDetails() {
             )}
 
             {lifecycle.canReopen && (
-              <RoleGate allowedRoles={['ADMIN', 'ANALYST']}>
+              <RoleGate allowedRoles={['ADMIN', 'ANALYST', 'RESPONDER']}>
                 <button
                   type="button"
                   onClick={() => setReopenOpen(true)}
@@ -218,7 +219,7 @@ export default function IncidentDetails() {
           })}
         </ol>
 
-        {lifecycle.nextStage && !lifecycle.canAdvance && (
+        {env.useDemoData && lifecycle.nextStage && !lifecycle.canAdvance && (
           <div className="rounded border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning" role="status">
             <strong>Transition gate unmet for {lifecycle.nextStage}:</strong> {lifecycle.blockReason}
           </div>
@@ -238,8 +239,10 @@ export default function IncidentDetails() {
               <RoleGate key={step.id} allowedRoles={['ADMIN', 'ANALYST']}>
                 <button
                   type="button"
+                  disabled={!env.useDemoData}
+                  title={!env.useDemoData ? 'Playbook step persistence is not implemented on backend (GAP-006)' : undefined}
                   onClick={() => handleTogglePlaybook(step.id)}
-                  className="flex w-full items-center gap-2.5 rounded border border-border/70 bg-bg-surface/60 px-3 py-2 text-left text-xs hover:border-accent-primary/60"
+                  className="flex w-full items-center gap-2.5 rounded border border-border/70 bg-bg-surface/60 px-3 py-2 text-left text-xs hover:border-accent-primary/60 disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {step.completed ? (
                     <CheckSquare size={16} className="shrink-0 text-success" aria-hidden="true" />
@@ -268,7 +271,7 @@ export default function IncidentDetails() {
                   <p className="mt-1 text-text-secondary">{act.description}</p>
                 </div>
                 {act.status === 'RECOMMENDED' && (
-                  <RoleGate allowedRoles={['ADMIN', 'ANALYST']}>
+                  <RoleGate allowedRoles={['ADMIN', 'RESPONDER']}>
                     <button
                       type="button"
                       onClick={() => handleSimulateAction(act.id)}
@@ -287,7 +290,7 @@ export default function IncidentDetails() {
         <section className="rounded-lg border border-border bg-bg-card p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-text-primary">Incident Timeline</h2>
-            <DemoBadge />
+            {env.useDemoData && <DemoBadge />}
           </div>
           <Timeline items={incident.timeline || []} />
         </section>

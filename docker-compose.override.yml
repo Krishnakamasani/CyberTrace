@@ -1,0 +1,12 @@
+# Local development overrides (auto-loaded by `docker compose up`).
+# Keeps PostgreSQL unexposed outside the private Compose network.
+services:
+  backend:
+    volumes:
+      - ./backend/app:/app/backend/app:ro
+      - uploads:/app/evidence/storage
+      - reports_data:/app/reports/generated
+    environment:
+      ENVIRONMENT: development
+      EXPOSE_DOCS: "true"
+      SEED_ON_STARTUP: ${SEED_ON_STARTUP:-true}

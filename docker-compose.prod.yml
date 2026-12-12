@@ -1,0 +1,12 @@
+# Production-like Compose override: uses prebuilt tagged images with zero bind mounts.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+services:
+  backend:
+    image: threatnexus-backend:${VERSION:-2.0.0}-${GIT_SHA_SHORT:-dev}
+    environment:
+      ENVIRONMENT: production
+      EXPOSE_DOCS: "false"
+      SEED_ON_STARTUP: "false"
+
+  frontend:
+    image: threatnexus-frontend:${VERSION:-2.0.0}-${GIT_SHA_SHORT:-dev}

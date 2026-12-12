@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { Activity, AlertOctagon, Radar, ShieldAlert } from 'lucide-react';
+import { env } from '../config/env';
 import { ROUTES } from '../config/routes';
 import { useTheme } from '../context/ThemeContext';
 import { useAsync } from '../hooks/useAsync';
@@ -9,7 +10,7 @@ import { services } from '../services';
 import { formatRelativeTime } from '../utils/format';
 import { DemoBadge, IOCBadge, RiskBadge, SeverityBadge, SimulatedBadge, StatusBadge } from '../components/badges';
 import { SeverityDistributionChart, ThreatActivityChart } from '../components/charts';
-import { DataTable, DateRangePicker, ErrorState, Loading, StatCard } from '../components/common';
+import { BackendGapState, DataTable, DateRangePicker, ErrorState, Loading, StatCard } from '../components/common';
 import { PageHeader } from '../components/layout';
 
 export default function Dashboard() {
@@ -34,11 +35,17 @@ export default function Dashboard() {
   const eventTrend = (data?.series || []).slice(-10).map((d) => d.totalEvents);
   const riskTrend = (data?.series || []).slice(-10).map((d) => d.avgRisk);
 
+  const showDemoBadge = env.useDemoData || Boolean(data?.isSynthetic);
+
   return (
     <div className="space-y-5">
       <PageHeader
         title="SOC Command Dashboard"
-        subtitle="Unified synthetic telemetry: one IOC → complete attack context"
+        subtitle={
+          showDemoBadge
+            ? 'Unified synthetic telemetry: one IOC -> complete attack context'
+            : 'Live ThreatNexus FastAPI telemetry: one IOC -> complete attack context'
+        }
         breadcrumbs={[{ label: 'Operate' }, { label: 'Dashboard' }]}
         actions={
           <DateRangePicker
@@ -62,7 +69,7 @@ export default function Dashboard() {
             <StatCard
               label="Total Events"
               value={data?.kpis?.totalEvents ?? 0}
-              delta="14 primary C2 beacons (z=4.1)"
+              delta={showDemoBadge ? '14 primary C2 beacons (z=4.1)' : 'Recorded telemetry events'}
               trend={eventTrend}
               icon={Activity}
               to={ROUTES.ANALYTICS}
@@ -70,7 +77,7 @@ export default function Dashboard() {
             <StatCard
               label="Active Incidents"
               value={data?.kpis?.activeIncidents ?? 0}
-              delta="INC-2026-0042 INVESTIGATING"
+              delta={recentIncidents[0] ? `${recentIncidents[0].incidentId} ${recentIncidents[0].status}` : 'No active incidents'}
               trend={[8, 9, 10, 9, 11, 10, 11]}
               icon={ShieldAlert}
               tone="warning"
@@ -79,7 +86,7 @@ export default function Dashboard() {
             <StatCard
               label="Critical Threats"
               value={data?.kpis?.criticalThreats ?? 0}
-              delta="Top IOC: 185.234.72.19 (87)"
+              delta={recentIocs[0] ? `Top IOC: ${recentIocs[0].normalizedValue} (${recentIocs[0].riskScore})` : 'None flagged'}
               trend={riskTrend}
               icon={AlertOctagon}
               tone="critical"
@@ -95,13 +102,12 @@ export default function Dashboard() {
             />
           </div>
 
-          {/* Primary Scenario Above-the-Fold Tables (§9.2: INC-2026-0042 and 185.234.72.19 visible without scrolling on desktop) */}
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <section className="space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-semibold text-text-primary">Recent Incidents</h2>
-                  <DemoBadge />
+                  {showDemoBadge && <DemoBadge />}
                 </div>
                 <Link to={ROUTES.INCIDENTS} className="text-xs text-accent-primary hover:underline">
                   View all
@@ -142,7 +148,7 @@ export default function Dashboard() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-semibold text-text-primary">Recent IOC Activity</h2>
-                  <DemoBadge />
+                  {showDemoBadge && <DemoBadge />}
                 </div>
                 <Link to={ROUTES.IOCS} className="text-xs text-accent-primary hover:underline">
                   Explore all
@@ -185,7 +191,15 @@ export default function Dashboard() {
           {/* Charts */}
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
             <div className="xl:col-span-2">
-              <ThreatActivityChart data={data?.series || []} />
+              {data?.gaps?.trends ? (
+                <BackendGapState
+                  title="Historical Activity Time-Series Unavailable"
+                  endpoint={data.gaps.trends}
+                  description="FastAPI provides aggregate counts via /api/analytics/overview; historical event time-series are not yet exposed."
+                />
+              ) : (
+                <ThreatActivityChart data={data?.series || []} />
+              )}
             </div>
             <div>
               <SeverityDistributionChart data={severityCounts} />
@@ -198,7 +212,7 @@ export default function Dashboard() {
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-semibold text-text-primary">Threat Level Overview</h2>
-                  <DemoBadge />
+                  {showDemoBadge && <DemoBadge />}
                 </div>
                 <span className="font-mono text-xs text-text-secondary">
                   Avg IOC Risk: <strong className="text-text-primary">{data?.kpis?.avgRiskScore ?? 0}/100</strong>
@@ -244,32 +258,40 @@ export default function Dashboard() {
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-semibold text-text-primary">System &amp; Feed Connector Health</h2>
-                  <SimulatedBadge />
+                  {showDemoBadge && <SimulatedBadge />}
                 </div>
                 <Link to={ROUTES.THREAT_INTELLIGENCE} className="text-xs text-accent-primary hover:underline">
                   Manage feeds
                 </Link>
               </div>
 
-              <div className="space-y-2">
-                {(data?.connectors || []).map((conn) => (
-                  <div
-                    key={conn.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-border/70 bg-bg-surface/60 px-3 py-2 text-xs"
-                  >
-                    <div>
-                      <div className="font-medium text-text-primary">{conn.name}</div>
-                      <div className="font-mono text-[11px] text-text-secondary">
-                        {conn.type} • {conn.recordCount.toLocaleString()} records • {useUtc ? conn.lastSync : formatRelativeTime(conn.lastSync)}
+              {data?.gaps?.feeds ? (
+                <BackendGapState
+                  title="Connector Health Telemetry Unavailable"
+                  endpoint={data.gaps.feeds}
+                  description="Use Threat Intelligence to trigger a real MISP / STIX-TAXII / HTTP feed sync."
+                />
+              ) : (
+                <div className="space-y-2">
+                  {(data?.connectors || []).map((conn) => (
+                    <div
+                      key={conn.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded border border-border/70 bg-bg-surface/60 px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <div className="font-medium text-text-primary">{conn.name}</div>
+                        <div className="font-mono text-[11px] text-text-secondary">
+                          {conn.type} • {conn.recordCount.toLocaleString()} records • {useUtc ? conn.lastSync : formatRelativeTime(conn.lastSync)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {showDemoBadge && <SimulatedBadge />}
+                        <StatusBadge status={conn.health} />
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <SimulatedBadge />
-                      <StatusBadge status={conn.health} />
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </section>
           </div>
         </>

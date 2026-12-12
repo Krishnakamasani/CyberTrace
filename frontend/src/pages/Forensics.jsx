@@ -12,6 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { env } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -31,16 +32,22 @@ export default function Forensics() {
   const { useUtc } = useTheme();
   const { addToast } = useToast();
 
-  const [selectedId, setSelectedId] = useState('FOR-0001');
+  const [selectedId, setSelectedId] = useState(env.useDemoData ? 'FOR-0001' : '');
   const [scanProgress, setScanProgress] = useState(0);
   const [scanning, setScanning] = useState(false);
-  const [revealedIds, setRevealedIds] = useState({ 'FOR-0001': true });
+  const [revealedIds, setRevealedIds] = useState(env.useDemoData ? { 'FOR-0001': true } : {});
+  const [inspectionMap, setInspectionMap] = useState({});
   const [prodOpen, setProdOpen] = useState(false);
 
   const listState = useAsync(() => services.forensics.list(), []);
-  const detailState = useAsync(() => services.forensics.getArtifact(selectedId), [selectedId]);
+  const activeId = selectedId || listState.data?.artifacts?.[0]?.id || '';
+  const detailState = useAsync(
+    () => (activeId ? services.forensics.getArtifact(activeId) : Promise.resolve(null)),
+    [activeId]
+  );
 
   const handleRunScan = async () => {
+    if (!activeId) return;
     setScanning(true);
     setScanProgress(20);
     const timer = setInterval(() => {
@@ -48,13 +55,18 @@ export default function Forensics() {
     }, 120);
 
     try {
-      await services.forensics.simulateScan(selectedId, user);
+      const scanRes = await services.forensics.simulateScan(activeId, user);
       clearInterval(timer);
       setScanProgress(100);
-      setRevealedIds((prev) => ({ ...prev, [selectedId]: true }));
+      setRevealedIds((prev) => ({ ...prev, [activeId]: true }));
+      if (scanRes?.inspection) {
+        setInspectionMap((prev) => ({ ...prev, [activeId]: scanRes.inspection }));
+      }
       addToast({
-        title: 'Simulated Forensic Inspection Complete',
-        message: 'Seeded PCAP/YARA findings displayed (SIMULATED — not live binary analysis).',
+        title: env.useDemoData ? 'Simulated Forensic Inspection Complete' : 'Forensic Inspection Complete',
+        message: env.useDemoData
+          ? 'Seeded PCAP/YARA findings displayed (SIMULATED — not live binary analysis).'
+          : `Inspected ${activeId} via POST /api/forensics/inspect.`,
         tone: 'info',
       });
     } catch (err) {
@@ -71,39 +83,51 @@ export default function Forensics() {
   const artifacts = listState.data?.artifacts || [];
   const artifact = detailState.data?.artifact;
   const relatedIocs = detailState.data?.relatedIocs || [];
-  const revealed = Boolean(revealedIds[selectedId]);
+  const revealed = Boolean(revealedIds[activeId]);
+  const liveInspection = inspectionMap[activeId];
 
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Digital Forensics Lab (Simulated)"
-        subtitle="Inspect synthetic PCAP metadata, beacon jitter intervals, and seeded YARA rule matches"
+        title={env.useDemoData ? 'Digital Forensics Lab (Simulated)' : 'Digital Forensics Lab'}
+        subtitle={
+          env.useDemoData
+            ? 'Inspect synthetic PCAP metadata, beacon jitter intervals, and seeded YARA rule matches'
+            : 'Inspect stored evidence artifacts via FastAPI Scapy PCAP & YARA engines'
+        }
         breadcrumbs={[{ label: 'Forensics' }, { label: 'Forensics' }]}
         actions={
-          <RoleGate allowedRoles={['ADMIN', 'ANALYST']}>
+          <RoleGate allowedRoles={['ADMIN', 'ANALYST', 'RESPONDER']}>
             <button
               type="button"
-              disabled={scanning}
+              disabled={scanning || !activeId}
               onClick={handleRunScan}
               className="inline-flex items-center gap-1.5 rounded-md border border-accent-secondary/60 bg-accent-secondary/15 px-3 py-1.5 text-xs font-semibold text-accent-secondary hover:bg-accent-secondary/25 disabled:opacity-50"
             >
               <Play size={14} aria-hidden="true" />
-              <span>{scanning ? `Running Simulated Scan (${scanProgress}%)` : 'Run simulated scan'}</span>
+              <span>
+                {scanning
+                  ? `Running Scan (${scanProgress}%)`
+                  : env.useDemoData
+                    ? 'Run simulated scan'
+                    : 'Run Forensic Inspection'}
+              </span>
             </button>
           </RoleGate>
         }
       />
 
-      {/* Persistent Honesty Banner (§9.11) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent-secondary/50 bg-accent-secondary/10 px-4 py-2.5 text-xs text-text-primary">
-        <div className="flex items-center gap-2">
-          <SimulatedBadge label="SIMULATED SCAN, NOT REAL FORENSIC ANALYSIS" />
-          <DemoBadge />
+      {env.useDemoData && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent-secondary/50 bg-accent-secondary/10 px-4 py-2.5 text-xs text-text-primary">
+          <div className="flex items-center gap-2">
+            <SimulatedBadge label="SIMULATED SCAN, NOT REAL FORENSIC ANALYSIS" />
+            <DemoBadge />
+          </div>
+          <span className="text-text-secondary">
+            No local files are executed; PCAP and YARA results are seeded synthetic demonstrations.
+          </span>
         </div>
-        <span className="text-text-secondary">
-          No local files are executed; PCAP and YARA results are seeded synthetic demonstrations.
-        </span>
-      </div>
+      )}
 
       {/* Artifact Picker */}
       <div className="flex flex-wrap gap-2">
@@ -151,14 +175,23 @@ export default function Forensics() {
             <KeyValueList
               items={[
                 { label: 'Filename', value: artifact.filename, mono: true, copyValue: artifact.filename },
-                { label: 'Artifact Type', value: artifact.artifactType, mono: true },
+                { label: 'Artifact Type', value: artifact.artifactType || artifact.evidenceType, mono: true },
                 { label: 'File Size', value: formatBytes(artifact.size), mono: true },
-                { label: 'Magic Bytes', value: artifact.magicBytes, mono: true },
-                { label: 'Seeded SHA-256', value: artifact.sha256, mono: true, copyValue: artifact.sha256 },
+                { label: 'Magic Bytes', value: artifact.magicBytes || 'Server-verified', mono: true },
+                { label: 'SHA-256', value: artifact.sha256, mono: true, copyValue: artifact.sha256 },
                 { label: 'Collected At', value: formatTimestamp(artifact.collectedAt, useUtc) },
               ]}
             />
           </section>
+
+          {liveInspection && (
+            <section className="rounded-lg border border-accent-primary/40 bg-bg-card p-4 space-y-2 text-xs">
+              <h2 className="text-sm font-semibold text-accent-primary">Live Backend Inspection Result</h2>
+              <pre className="max-h-64 overflow-auto rounded border border-border bg-bg-surface p-3 font-mono text-[11px] text-text-primary">
+                {JSON.stringify(liveInspection, null, 2)}
+              </pre>
+            </section>
+          )}
 
           {revealed ? (
             <>

@@ -8,6 +8,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database.base import utc_now
 from app.models.evidence import Evidence
 from app.models.incident import Incident
@@ -17,24 +18,48 @@ from app.services.audit_service import record_audit_log
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 EVIDENCE_STORAGE_DIR = _REPO_ROOT / "evidence" / "storage"
-MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MiB upload cap
+MAX_UPLOAD_BYTES = settings.max_upload_mb * 1024 * 1024  # Configurable MiB upload cap
 
 ALLOWED_EVIDENCE_EXTENSIONS = frozenset(
     {".pcap", ".pcapng", ".json", ".csv", ".log", ".txt", ".evtx", ".xml", ".pdf", ".bin"}
 )
+DANGEROUS_EXTENSIONS = frozenset(
+    {".exe", ".dll", ".bat", ".cmd", ".ps1", ".sh", ".js", ".mjs", ".svg", ".html", ".htm", ".php", ".py"}
+)
+_EXECUTABLE_MAGICS = (b"MZ", b"\x7fELF", b"#!")
+_PCAP_MAGICS = (b"\xd4\xc3\xb2\xa1", b"\xa1\xb2\xc3\xd4", b"\x4d\x3c\xb2\xa1", b"\xa1\xb2\x3c\x4d")
+_PCAPNG_MAGIC = b"\x0a\x0d\x0d\x0a"
 
 
 def sanitize_evidence_filename(raw_name: str) -> str:
     """Strip directory components and validate safe evidence extension."""
-    cleaned = Path((raw_name or "").strip()).name
-    if not cleaned or cleaned in {".", ".."}:
+    raw = raw_name or ""
+    if "\x00" in raw or "%00" in raw.lower() or any(ord(ch) < 32 for ch in raw):
+        raise ValueError("Invalid control characters or null byte in evidence filename.")
+    cleaned = Path(raw.strip().replace("\\", "/")).name
+    if not cleaned or cleaned in {".", ".."} or ".." in cleaned:
         raise ValueError("Invalid evidence filename.")
+    suffixes = [s.lower() for s in Path(cleaned).suffixes]
+    if any(s in DANGEROUS_EXTENSIONS for s in suffixes):
+        raise ValueError("Executable or script extensions are prohibited in evidence uploads.")
     ext = Path(cleaned).suffix.lower()
     if ext not in ALLOWED_EVIDENCE_EXTENSIONS:
         raise ValueError(
             f"Unsupported evidence extension '{ext}'. Allowed: {sorted(ALLOWED_EVIDENCE_EXTENSIONS)}"
         )
     return cleaned
+
+
+def validate_evidence_magic_bytes(ext: str, content: bytes) -> None:
+    """Reject executable headers and verify magic signatures for structured binary artifacts."""
+    if any(content.startswith(sig) for sig in _EXECUTABLE_MAGICS):
+        raise ValueError("Executable binary content is prohibited in evidence uploads.")
+    if ext == ".pdf" and not content.startswith(b"%PDF-"):
+        raise ValueError("Uploaded .pdf file failed %PDF- magic-byte check.")
+    if ext == ".pcap" and not any(content.startswith(m) for m in _PCAP_MAGICS):
+        raise ValueError("Uploaded .pcap file failed PCAP magic-byte check.")
+    if ext == ".pcapng" and not content.startswith(_PCAPNG_MAGIC):
+        raise ValueError("Uploaded .pcapng file failed PCAPNG magic-byte check.")
 
 
 def store_evidence_artifact(
@@ -55,11 +80,12 @@ def store_evidence_artifact(
         raise ValueError("Uploaded evidence exceeds 20 MiB size cap.")
 
     safe_name = sanitize_evidence_filename(raw_filename)
+    ext = Path(safe_name).suffix.lower()
+    validate_evidence_magic_bytes(ext, content)
     target_dir = storage_dir or EVIDENCE_STORAGE_DIR
     target_dir.mkdir(parents=True, exist_ok=True)
 
     artifact_uuid = uuid.uuid4()
-    ext = Path(safe_name).suffix.lower()
     stored_path = target_dir / f"{artifact_uuid}{ext}"
     stored_path.write_bytes(content)
 

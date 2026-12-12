@@ -1,9 +1,10 @@
 import { env } from '../config/env';
 import { mockServices } from './mockServices';
+import { realServices } from './realServices';
 
 /**
- * Unified service facade (§7.2).
- * Currently resolves to mockServices; set VITE_USE_MOCKS=false when wiring the FastAPI backend.
+ * Unified service facade.
+ * Uses real FastAPI backend by default; demo mode requires VITE_USE_DEMO_DATA=true in dev.
  */
-export const services = env.useMocks ? mockServices : mockServices;
+export const services = env.useDemoData ? mockServices : realServices;
 export { realtimeAlerts } from './realtime';

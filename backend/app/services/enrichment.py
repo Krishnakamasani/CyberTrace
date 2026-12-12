@@ -11,14 +11,11 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.integrations.misp import (
-    CollectedIOCRecord,
-    MispCollector,
-    validate_external_collector_url,
-)
+from app.integrations.misp import CollectedIOCRecord, MispCollector
 from app.integrations.stix_taxii import StixTaxiiCollector
 from app.models.threat_intel import ThreatIntelligence
 from app.models.user import User
+from app.security.ssrf import validate_safe_external_url
 from app.services.audit_service import record_audit_log
 from app.services.ioc_engine import detect_iocs_in_text, normalize_and_validate_ioc, upsert_ioc
 
@@ -96,8 +93,8 @@ class ThreatFeedCollector:
                 threats = json.loads(_SAMPLE_THREATS_PATH.read_text(encoding="utf-8"))
                 if isinstance(threats, list) and threats:
                     sample_threat_tags = list(threats[0].get("tags") or [])
-            except Exception:
-                pass
+            except (OSError, json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
+                logger.warning("Could not load %s: %s", _SAMPLE_THREATS_PATH, exc)
 
         records: list[CollectedIOCRecord] = []
         for item in items:
@@ -137,10 +134,10 @@ class ThreatFeedCollector:
         collected: list[CollectedIOCRecord] = []
         any_live_success = False
 
-        async with httpx.AsyncClient(timeout=self.timeout, verify=True) as client:
+        async with httpx.AsyncClient(timeout=self.timeout, verify=True, follow_redirects=False) as client:
             for url in self.feed_urls:
                 try:
-                    safe_url = validate_external_collector_url(url)
+                    safe_url = validate_safe_external_url(url)
                     resp = await client.get(safe_url)
                     resp.raise_for_status()
                     if len(resp.content) > MAX_FEED_BYTES:

@@ -11,6 +11,7 @@ import {
   Settings as SettingsIcon,
   SunMoon,
 } from 'lucide-react';
+import { env } from '../../config/env';
 import { ROUTES } from '../../config/routes';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -54,22 +55,27 @@ export function Navbar({ onOpenMobileNav, onRequestLogout }) {
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
-  const [alerts, setAlerts] = useState([
-    {
-      id: 'RT-SEED-0001',
-      title: '14 outbound HTTPS beacons from FINANCE-WKS-07 → 185.234.72.19 (EWMA z=4.1)',
-      severity: 'CRITICAL',
-      incidentId: 'INC-2026-0042',
-      timestamp: '2026-12-11T11:50:00.000Z',
-      isSimulated: true,
-      read: false,
-    },
-  ]);
+  const [alerts, setAlerts] = useState(
+    env.useDemoData
+      ? [
+          {
+            id: 'RT-SEED-0001',
+            title: '14 outbound HTTPS beacons from FINANCE-WKS-07 -> 185.234.72.19 (EWMA z=4.1)',
+            severity: 'CRITICAL',
+            incidentId: 'INC-2026-0042',
+            timestamp: '2026-12-11T11:50:00.000Z',
+            isSimulated: true,
+            read: false,
+          },
+        ]
+      : []
+  );
+  const [rtStatus, setRtStatus] = useState(realtimeAlerts.state);
 
   const notifRef = useRef(null);
   const userRef = useRef(null);
 
-  // Subscribe to simulated real-time EventTarget bus (§15)
+  // Subscribe to real-time channel
   useEffect(() => {
     realtimeAlerts.start();
     const onAlert = (event) => {
@@ -77,9 +83,14 @@ export function Navbar({ onOpenMobileNav, onRequestLogout }) {
         setAlerts((prev) => [event.detail, ...prev].slice(0, 12));
       }
     };
+    const onStatus = (event) => {
+      if (event?.detail) setRtStatus(event.detail);
+    };
     realtimeAlerts.addEventListener('alert', onAlert);
+    realtimeAlerts.addEventListener('status', onStatus);
     return () => {
       realtimeAlerts.removeEventListener('alert', onAlert);
+      realtimeAlerts.removeEventListener('status', onStatus);
     };
   }, []);
 
@@ -174,7 +185,28 @@ export function Navbar({ onOpenMobileNav, onRequestLogout }) {
           <span className="font-semibold text-text-primary">{currentLabel}</span>
         </div>
 
-        <DemoBadge className="hidden md:inline-flex" />
+        {env.useDemoData && <DemoBadge className="hidden md:inline-flex" />}
+        <span
+          className={`hidden items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[10px] md:inline-flex ${
+            rtStatus === 'connected'
+              ? 'border-success/40 bg-success/10 text-success'
+              : rtStatus === 'simulated'
+                ? 'border-warning/40 bg-warning/10 text-warning'
+                : 'border-border bg-bg-card text-text-secondary'
+          }`}
+          title={
+            rtStatus === 'simulated'
+              ? 'Simulated demo alert bus'
+              : 'Real-time WebSocket stream not implemented on backend (GAP-001)'
+          }
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              rtStatus === 'connected' ? 'bg-success' : rtStatus === 'simulated' ? 'bg-warning' : 'bg-text-secondary'
+            }`}
+          />
+          <span>{rtStatus === 'simulated' ? 'WS: DEMO' : 'WS: OFFLINE'}</span>
+        </span>
       </div>
 
       <div className="flex items-center gap-2">
@@ -224,44 +256,52 @@ export function Navbar({ onOpenMobileNav, onRequestLogout }) {
               <div className="mb-2 flex items-center justify-between border-b border-border pb-2">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-semibold text-text-primary">Alert Stream</span>
-                  <SimulatedBadge />
+                  {env.useDemoData && <SimulatedBadge />}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setAlerts((prev) => prev.map((a) => ({ ...a, read: true })))}
-                  className="inline-flex items-center gap-1 text-[11px] text-accent-primary hover:underline"
-                >
-                  <CheckCheck size={14} aria-hidden="true" />
-                  Mark all read
-                </button>
+                {alerts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAlerts((prev) => prev.map((a) => ({ ...a, read: true })))}
+                    className="inline-flex items-center gap-1 text-[11px] text-accent-primary hover:underline"
+                  >
+                    <CheckCheck size={14} aria-hidden="true" />
+                    Mark all read
+                  </button>
+                )}
               </div>
               <div className="max-h-72 space-y-2 overflow-y-auto">
-                {alerts.map((al) => (
-                  <button
-                    key={al.id}
-                    type="button"
-                    onClick={() => {
-                      setAlerts((prev) =>
-                        prev.map((x) => (x.id === al.id ? { ...x, read: true } : x))
-                      );
-                      setNotifOpen(false);
-                      navigate(`/incidents/${al.incidentId || 'INC-2026-0042'}`);
-                    }}
-                    className={`w-full rounded border p-2 text-left transition-colors duration-150 ${
-                      al.read
-                        ? 'border-border/60 bg-bg-surface/50 opacity-75'
-                        : 'border-accent-primary/40 bg-bg-card'
-                    } hover:border-accent-primary`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <SeverityBadge level={al.severity} />
-                      <span className="font-mono text-[10px] text-text-secondary">
-                        {formatRelativeTime(al.timestamp)}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-xs text-text-primary">{al.title}</p>
-                  </button>
-                ))}
+                {alerts.length === 0 ? (
+                  <p className="py-3 text-center text-[11px] text-text-secondary">
+                    Real-time WebSocket stream unavailable (BACKEND GAP: <code className="font-mono">WS /api/ws/alerts</code>).
+                  </p>
+                ) : (
+                  alerts.map((al) => (
+                    <button
+                      key={al.id}
+                      type="button"
+                      onClick={() => {
+                        setAlerts((prev) =>
+                          prev.map((x) => (x.id === al.id ? { ...x, read: true } : x))
+                        );
+                        setNotifOpen(false);
+                        navigate(`/incidents/${al.incidentId || ''}`);
+                      }}
+                      className={`w-full rounded border p-2 text-left transition-colors duration-150 ${
+                        al.read
+                          ? 'border-border/60 bg-bg-surface/50 opacity-75'
+                          : 'border-accent-primary/40 bg-bg-card'
+                      } hover:border-accent-primary`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <SeverityBadge level={al.severity} />
+                        <span className="font-mono text-[10px] text-text-secondary">
+                          {formatRelativeTime(al.timestamp)}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-xs text-text-primary">{al.title}</p>
+                    </button>
+                  ))
+                )}
               </div>
             </div>
           )}

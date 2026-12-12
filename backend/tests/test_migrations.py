@@ -2,17 +2,17 @@
 
 from pathlib import Path
 
-from alembic import command
 from alembic.config import Config
 
+from alembic import command
 from app.database.base import Base
 from app.database.indexes import GIN_INDEX_DEFINITIONS
 from app.models import (  # noqa: F401
+    IOC,
     Asset,
     AuditLog,
     Event,
     Evidence,
-    IOC,
     Incident,
     MitreTechnique,
     ResponseAction,

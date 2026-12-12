@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
+import { env } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -10,7 +11,7 @@ import { RoleGate } from '../routes/RoleGate';
 import { services } from '../services';
 import { formatPercent, formatTimestamp } from '../utils/format';
 import { DemoBadge, IOCBadge, RiskBadge, SeverityBadge, SimulatedBadge, StatusBadge } from '../components/badges';
-import { EmptyState, ErrorState, Loading, SearchBar, Tabs } from '../components/common';
+import { BackendGapState, EmptyState, ErrorState, Loading, SearchBar, Tabs } from '../components/common';
 import { PageHeader } from '../components/layout';
 
 const TI_TABS = [
@@ -38,8 +39,10 @@ export default function ThreatIntelligence() {
     try {
       const res = await services.threats.simulateSync(user);
       addToast({
-        title: 'Simulated Feed Sync Complete',
-        message: `Updated ${res.feeds?.length || 0} synthetic feed(s) and appended ${res.addedCount} mock record.`,
+        title: env.useDemoData ? 'Simulated Feed Sync Complete' : 'Threat Intelligence Sync Complete',
+        message: env.useDemoData
+          ? `Updated ${res.feeds?.length || 0} synthetic feed(s) and appended ${res.addedCount} mock record.`
+          : `Ingested ${res.addedCount} record(s)${res.usedFallback ? ' (DEMO / SYNTHETIC fallback)' : ''}.`,
         tone: 'info',
       });
       retry();
@@ -96,7 +99,11 @@ export default function ThreatIntelligence() {
     <div className="space-y-4">
       <PageHeader
         title="Threat Intelligence"
-        subtitle="Synthetic threat actors, campaigns, malware families, and simulated MISP/STIX feed telemetry"
+        subtitle={
+          env.useDemoData
+            ? 'Synthetic threat actors, campaigns, malware families, and simulated MISP/STIX feed telemetry'
+            : 'Collected threat intelligence records from FastAPI (synthetic fallbacks are labeled explicitly)'
+        }
         breadcrumbs={[{ label: 'Intelligence' }, { label: 'Threat Intelligence' }]}
         actions={
           <RoleGate allowedRoles={['ADMIN', 'ANALYST']}>
@@ -107,21 +114,31 @@ export default function ThreatIntelligence() {
               className="inline-flex items-center gap-1.5 rounded-md border border-accent-secondary/50 bg-accent-secondary/15 px-3 py-1.5 text-xs font-semibold text-accent-secondary transition-colors duration-150 hover:bg-accent-secondary/25 disabled:opacity-50"
             >
               <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} aria-hidden="true" />
-              <span>{syncing ? 'Simulating Sync...' : 'Simulate feed sync'}</span>
+              <span>{syncing ? 'Syncing Feeds...' : env.useDemoData ? 'Simulate feed sync' : 'Sync Threat Feeds'}</span>
             </button>
           </RoleGate>
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-xs text-text-primary">
-        <div className="flex items-center gap-2">
-          <DemoBadge />
-          <span>
-            All threat actors (e.g. <strong>APT-DEMO-07</strong>), campaigns (<strong>Operation Glass Harbor (synthetic)</strong>), and MISP/STIX feeds are synthetic.
-          </span>
+      {(env.useDemoData || data?.isSynthetic) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-xs text-text-primary">
+          <div className="flex items-center gap-2">
+            <DemoBadge />
+            <span>
+              Records marked <code className="font-mono">is_synthetic=true</code> come from ThreatNexus synthetic fallback feeds (no live MISP/TAXII URL configured).
+            </span>
+          </div>
+          <SimulatedBadge label="SYNTHETIC FALLBACK ACTIVE" />
         </div>
-        <SimulatedBadge label="SIMULATED FEEDS" />
-      </div>
+      )}
+
+      {data?.feedsGap && tab === 'feeds' && (
+        <BackendGapState
+          title="Live Connector Health Derived From Stored Records"
+          endpoint={data.feedsGap}
+          description="Showing provider summaries grouped from GET /api/intelligence; dedicated connector health metrics endpoint is not implemented."
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs tabs={TI_TABS} value={tab} onChange={setTab} syncToUrl ariaLabel="Threat intelligence sections" />

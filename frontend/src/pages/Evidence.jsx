@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Upload,
 } from 'lucide-react';
+import { env } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -38,8 +39,11 @@ export default function Evidence() {
   const { addToast } = useToast();
 
   const { data, loading, error, retry } = useAsync(() => services.evidence.list(), []);
-  const [selectedId, setSelectedId] = useState('EVD-0001');
+  const [selectedId, setSelectedId] = useState(env.useDemoData ? 'EVD-0001' : '');
   const [verifyingSim, setVerifyingSim] = useState(false);
+  const [uploadFile, setUploadFile] = useState(null);
+  const [uploadIncidentId, setUploadIncidentId] = useState('');
+  const [uploading, setUploading] = useState(false);
 
   // Real browser Web Crypto SHA-256 verification state (§9.12)
   const [localFile, setLocalFile] = useState(null);
@@ -61,8 +65,8 @@ export default function Evidence() {
         actor: user,
       });
       addToast({
-        title: 'Simulated Verification Logged',
-        message: `Checked ${selected.filename} against seeded SHA-256 (SIMULATED).`,
+        title: env.useDemoData ? 'Simulated Verification Logged' : 'Backend SHA-256 Verification Logged',
+        message: `Checked ${selected.filename} (${selected.evidenceId}) via ${env.useDemoData ? 'seeded fixture' : 'POST /api/evidence/{id}/verify'}.`,
         tone: 'info',
       });
       retry();
@@ -70,6 +74,37 @@ export default function Evidence() {
       addToast({ title: 'Verification Error', message: err?.message || 'Error', tone: 'critical' });
     } finally {
       setVerifyingSim(false);
+    }
+  };
+
+  const handleUploadEvidence = async (e) => {
+    e.preventDefault();
+    if (!uploadFile || env.useDemoData) return;
+    const targetInc = uploadIncidentId || data?.incidents?.[0]?.incidentId || selected?.incidentId;
+    if (!targetInc) {
+      addToast({ title: 'Incident Required', message: 'Select an incident for evidence upload.', tone: 'warning' });
+      return;
+    }
+    setUploading(true);
+    try {
+      const created = await services.evidence.upload({
+        incidentId: targetInc,
+        evidenceType: 'ARTIFACT',
+        source: 'SOC Console Upload',
+        file: uploadFile,
+      });
+      setUploadFile(null);
+      setSelectedId(created.id);
+      addToast({
+        title: 'Evidence Uploaded',
+        message: `${created.filename} stored with SHA-256 ${created.sha256.slice(0, 16)}...`,
+        tone: 'success',
+      });
+      retry();
+    } catch (err) {
+      addToast({ title: 'Upload Rejected', message: err?.message || 'Upload failed', tone: 'critical' });
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -130,9 +165,9 @@ export default function Evidence() {
       <section className="rounded-lg border border-border bg-bg-card p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-text-primary">
-            Chain of Custody Flow — {selected?.filename || 'network_capture.pcap'}
+            Chain of Custody Flow — {selected?.filename || 'No artifact selected'}
           </h2>
-          <DemoBadge />
+          {env.useDemoData && <DemoBadge />}
         </div>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6">
@@ -168,8 +203,42 @@ export default function Evidence() {
         <section className="lg:col-span-5 rounded-lg border border-border bg-bg-card p-4 space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-text-primary">Evidence Locker ({rows.length})</h2>
-            <DemoBadge />
+            {env.useDemoData && <DemoBadge />}
           </div>
+          {!env.useDemoData && (
+            <RoleGate allowedRoles={['ADMIN', 'RESPONDER']}>
+              <form onSubmit={handleUploadEvidence} className="rounded border border-border bg-bg-surface/70 p-2.5 space-y-2 text-xs">
+                <div className="font-semibold text-text-primary">Upload Forensic Artifact (max 20 MiB)</div>
+                <select
+                  value={uploadIncidentId || data?.incidents?.[0]?.incidentId || ''}
+                  onChange={(e) => setUploadIncidentId(e.target.value)}
+                  aria-label="Target incident for upload"
+                  className="w-full rounded border border-border bg-bg-card px-2 py-1 font-mono text-[11px] text-text-primary"
+                >
+                  {(data?.incidents || []).map((inc) => (
+                    <option key={inc.id} value={inc.incidentId}>
+                      {inc.incidentId} — {inc.title.slice(0, 32)}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="file"
+                    aria-label="Evidence file to upload"
+                    onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                    className="min-w-0 flex-1 text-[11px] text-text-secondary file:mr-2 file:rounded file:border-0 file:bg-accent-primary/20 file:px-2 file:py-1 file:text-[11px] file:text-accent-primary"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!uploadFile || uploading}
+                    className="rounded border border-accent-primary/60 bg-accent-primary px-2.5 py-1 text-[11px] font-semibold text-bg-base disabled:opacity-40"
+                  >
+                    {uploading ? 'Uploading...' : 'Upload'}
+                  </button>
+                </div>
+              </form>
+            </RoleGate>
+          )}
           <div className="space-y-2">
             {rows.map((ev) => {
               const active = selected?.id === ev.id;
@@ -211,7 +280,7 @@ export default function Evidence() {
                 </div>
                 <div className="flex items-center gap-2">
                   <StatusBadge status={selected.integrityStatus} />
-                  <RoleGate allowedRoles={['ADMIN', 'ANALYST']}>
+                  <RoleGate allowedRoles={env.useDemoData ? ['ADMIN', 'ANALYST'] : ['ADMIN', 'RESPONDER']}>
                     <button
                       type="button"
                       disabled={verifyingSim}
@@ -219,15 +288,21 @@ export default function Evidence() {
                       className="inline-flex items-center gap-1.5 rounded border border-accent-secondary/50 bg-accent-secondary/15 px-3 py-1.5 text-xs font-semibold text-accent-secondary hover:bg-accent-secondary/25 disabled:opacity-50"
                     >
                       <CheckCircle2 size={14} aria-hidden="true" />
-                      <span>{verifyingSim ? 'Verifying...' : 'Verify integrity (Simulated)'}</span>
+                      <span>
+                        {verifyingSim
+                          ? 'Verifying...'
+                          : env.useDemoData
+                            ? 'Verify integrity (Simulated)'
+                            : 'Verify Integrity (Server)'}
+                      </span>
                     </button>
                   </RoleGate>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 text-[11px] text-text-secondary">
-                <SimulatedBadge label="MODE A: SEEDED INTEGRITY VERIFICATION" />
-                <span>Filenames are stripped to base name; files are never executed.</span>
+                {env.useDemoData && <SimulatedBadge label="MODE A: SEEDED INTEGRITY VERIFICATION" />}
+                <span>Filenames are stripped to base name; stored under UUID paths; never executed.</span>
               </div>
 
               <KeyValueList

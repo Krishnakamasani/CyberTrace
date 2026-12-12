@@ -1,12 +1,12 @@
 """Tests for 7-Stage Incident Lifecycle, Safe Playbooks, Multi-Agent AI, and ReportLab PDF."""
 
 from fastapi.testclient import TestClient
+from scripts.seed_database import seed_all
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.audit_log import AuditLog
 from app.models.incident import Incident, ResponseAction
-from scripts.seed_database import seed_all
 from tests.conftest import login_and_get_headers
 
 

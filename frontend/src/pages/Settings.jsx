@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, Save } from 'lucide-react';
+import { env } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -9,7 +10,7 @@ import { RoleGate } from '../routes/RoleGate';
 import { services } from '../services';
 import { formatTimestamp } from '../utils/format';
 import { DemoBadge } from '../components/badges';
-import { DataTable, ErrorState, Loading } from '../components/common';
+import { BackendGapState, DataTable, ErrorState, Loading } from '../components/common';
 import { PageHeader } from '../components/layout';
 
 export default function Settings() {
@@ -153,8 +154,15 @@ export default function Settings() {
         <section className="rounded-lg border border-border bg-bg-card p-4 space-y-3 text-xs">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-text-primary">Profile &amp; Theme</h2>
-            <DemoBadge />
+            {env.useDemoData && <DemoBadge />}
           </div>
+          {data?.settingsGap && (
+            <BackendGapState
+              title="Settings Stored Locally Only"
+              endpoint={data.settingsGap}
+              description="Theme, UTC, and notification preferences persist in browser localStorage; backend preference API is not implemented."
+            />
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
@@ -289,16 +297,25 @@ export default function Settings() {
             onClick={logout}
             className="rounded border border-critical/50 bg-critical/10 px-3 py-1.5 text-xs font-semibold text-critical hover:bg-critical/20"
           >
-            Sign Out of Demo Session
+            {env.useDemoData ? 'Sign Out of Demo Session' : 'Sign Out'}
           </button>
         </section>
 
-        {/* Admin-Only API Config (§9.16: keys always masked, no Reveal button) */}
+        {/* Admin-Only API Config */}
         <section className="rounded-lg border border-border bg-bg-card p-4 space-y-3 text-xs">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-text-primary">API Configuration (ADMIN Only)</h2>
-            <DemoBadge />
+            {env.useDemoData && <DemoBadge />}
           </div>
+
+          {!env.useDemoData && data?.health && (
+            <div className="rounded border border-border/70 bg-bg-surface p-2.5 font-mono text-[11px] text-text-secondary">
+              Backend Health: <strong className="text-success">{data.health.status}</strong> • DB:{' '}
+              <strong className="text-text-primary">{data.health.database}</strong> • Version:{' '}
+              <strong className="text-text-primary">{data.health.version}</strong> • Commit:{' '}
+              <strong className="text-accent-primary">{data.health.commit || 'dev'}</strong>
+            </div>
+          )}
 
           {isAdmin ? (
             <>
@@ -329,24 +346,32 @@ export default function Settings() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-bg-surface p-2.5">
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider text-text-secondary">
-                    Synthetic API Key (Always Masked)
+              {env.useDemoData ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-bg-surface p-2.5">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-text-secondary">
+                      Synthetic API Key (Always Masked)
+                    </div>
+                    <div className="font-mono text-xs font-semibold text-text-primary">{apiConfig.maskedKey}</div>
                   </div>
-                  <div className="font-mono text-xs font-semibold text-text-primary">{apiConfig.maskedKey}</div>
+                  <RoleGate allowedRoles={['ADMIN']}>
+                    <button
+                      type="button"
+                      onClick={handleRotateKey}
+                      className="inline-flex items-center gap-1.5 rounded border border-accent-primary/50 bg-accent-primary/15 px-2.5 py-1 text-xs font-semibold text-accent-primary hover:bg-accent-primary/25"
+                    >
+                      <RefreshCw size={14} aria-hidden="true" />
+                      <span>Rotate Mock Key</span>
+                    </button>
+                  </RoleGate>
                 </div>
-                <RoleGate allowedRoles={['ADMIN']}>
-                  <button
-                    type="button"
-                    onClick={handleRotateKey}
-                    className="inline-flex items-center gap-1.5 rounded border border-accent-primary/50 bg-accent-primary/15 px-2.5 py-1 text-xs font-semibold text-accent-primary hover:bg-accent-primary/25"
-                  >
-                    <RefreshCw size={14} aria-hidden="true" />
-                    <span>Rotate Mock Key</span>
-                  </button>
-                </RoleGate>
-              </div>
+              ) : (
+                <BackendGapState
+                  title="Server API Key Management Unavailable"
+                  endpoint="POST /api/settings/api-keys/rotate"
+                  description="No backend API key management endpoint exists; interactive JWT auth is used."
+                />
+              )}
             </>
           ) : (
             <p className="rounded border border-border/70 bg-bg-surface/60 p-3 text-text-secondary">
@@ -357,12 +382,12 @@ export default function Settings() {
         </section>
       </div>
 
-      {/* Admin-only Audit Log (§9.16) */}
+      {/* Admin-only Audit Log */}
       {isAdmin && (
         <section className="space-y-2">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold text-text-primary">Audit Log (ADMIN Only)</h2>
-            <DemoBadge />
+            {env.useDemoData && <DemoBadge />}
           </div>
           <DataTable
             ariaLabel="System audit log"

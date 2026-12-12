@@ -1,10 +1,19 @@
 """FastAPI application entrypoint for ThreatNexus Backend."""
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+import sys
+from pathlib import Path
 
-from app.api import (
+# Ensure repository root (containing detection/, forensics/, etc.) is importable
+# regardless of whether uvicorn is launched from repo root or backend/.
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from fastapi import FastAPI, Request, Response  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from sqlalchemy import text  # noqa: E402
+
+from app.api import (  # noqa: E402
     analytics_router,
     auth_router,
     evidence_router,
@@ -16,14 +25,18 @@ from app.api import (
     mitre_router,
     reports_router,
 )
-from app.config import settings
-from app.database.connection import engine
+from app.config import settings  # noqa: E402
+from app.database.connection import engine  # noqa: E402
+
+_IS_PROD = settings.environment.strip().lower() == "production"
+_DOCS_ENABLED = settings.expose_docs and not _IS_PROD
 
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
-    docs_url="/api/docs",
-    openapi_url="/api/openapi.json",
+    docs_url="/api/docs" if _DOCS_ENABLED else None,
+    redoc_url="/api/redoc" if _DOCS_ENABLED else None,
+    openapi_url="/api/openapi.json" if _DOCS_ENABLED else None,
 )
 
 app.add_middleware(
@@ -33,6 +46,22 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next) -> Response:
+    """Attach baseline HTTP security headers and suppress server version leaks."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.path.startswith("/api/auth"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    if "server" in response.headers:
+        del response.headers["server"]
+    return response
+
 
 for router in (
     auth_router,
@@ -51,7 +80,7 @@ for router in (
 
 @app.get("/api/health", tags=["Health"])
 def health_check():
-    """Verify API and database liveness."""
+    """Verify API and database liveness along with build revision metadata."""
     db_status = "ok"
     try:
         with engine.connect() as conn:
@@ -62,4 +91,5 @@ def health_check():
         "status": "ok",
         "database": db_status,
         "version": settings.app_version,
+        "commit": settings.app_commit_sha,
     }

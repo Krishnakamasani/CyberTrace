@@ -897,7 +897,8 @@ def upsert_ioc(
             IOC.type == norm.type,
         )
     )
-    assert row is not None
+    if row is None:
+        raise RuntimeError(f"IOC upsert did not yield persisted row for {norm.normalized_value}")
 
     record_audit_log(
         db,

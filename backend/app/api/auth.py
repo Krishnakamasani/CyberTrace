@@ -21,6 +21,7 @@ from app.security.authentication import authenticate_user, get_current_user
 from app.security.authorization import Role, require_roles
 from app.security.jwt import create_access_token
 from app.security.password import hash_password
+from app.security.rate_limit import client_ip_from_request, rate_limiter
 from app.services.audit_service import record_audit_log
 
 router = APIRouter(tags=["Authentication & RBAC"])
@@ -33,7 +34,14 @@ def login(
     db: Session = Depends(get_db),
 ):
     """Authenticate user with bcrypt password and return HS256 JWT."""
-    client_ip = request.client.host if request.client else None
+    from app.config import settings
+
+    client_ip = client_ip_from_request(request)
+    rate_limiter.check(
+        f"login:{client_ip}",
+        limit=settings.rate_limit_login_per_min,
+        window_seconds=60,
+    )
     user = authenticate_user(db, payload.email, payload.password)
     if user is None:
         record_audit_log(

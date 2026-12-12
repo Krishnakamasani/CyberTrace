@@ -11,7 +11,8 @@ from typing import Any
 import stix2
 
 from app.config import settings
-from app.integrations.misp import CollectedIOCRecord, validate_external_collector_url
+from app.integrations.misp import CollectedIOCRecord
+from app.security.ssrf import validate_safe_external_url as validate_external_collector_url
 from app.services.ioc_engine import normalize_and_validate_ioc
 
 logger = logging.getLogger(__name__)
