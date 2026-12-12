@@ -19,6 +19,6 @@ taxii2-client>=2.3.0
 scapy>=2.6.1
 pypdf>=5.1.0
 numpy>=2.1.0
-scikit-learn>=1.5.2
+scikit-learn>=1.9.1
 reportlab>=4.2.5
 pytest>=8.3.4
