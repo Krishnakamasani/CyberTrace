@@ -1,7 +1,7 @@
 # Stage 1: Build Vite React SPA
 # Digest verified from Docker Hub library/node:25-alpine:
 # sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4
-FROM node:25-alpine AS builder
+FROM node:26-alpine AS builder
 
 ARG GIT_SHA=dev
 ARG VERSION=2.0.0
