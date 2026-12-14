@@ -21,12 +21,19 @@ test-results/
 .env
 .env.*
 !.env.example
+!frontend/.env.example
 
 # Runtime Storage, Logs & DB Dumps
 *.log
 *.dump
+*.sql
 *.sql.gz
 *.bak
+*.db
+*.sqlite
+*.sqlite3
+*.tar.gz
+*.tgz
 evidence/storage/*
 !evidence/storage/.gitkeep
 reports/generated/*
