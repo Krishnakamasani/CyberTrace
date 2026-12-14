@@ -1,5 +1,6 @@
 """FastAPI application entrypoint for ThreatNexus Backend."""
 
+import logging
 import sys
 from pathlib import Path
 
@@ -11,6 +12,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from fastapi import FastAPI, Request, Response  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app.api import (  # noqa: E402
@@ -76,6 +78,13 @@ for router in (
     analytics_router,
 ):
     app.include_router(router)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
+    """Return clean JSON on unexpected 500 errors without exposing stack traces."""
+    logging.getLogger("threatnexus.api").exception("Unhandled API exception: %s", type(exc).__name__)
+    return JSONResponse(status_code=500, content={"detail": "Internal server error."})
 
 
 @app.get("/api/health", tags=["Health"])

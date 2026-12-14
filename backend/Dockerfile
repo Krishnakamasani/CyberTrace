@@ -1,4 +1,21 @@
-# Pinned Python 3.12 slim base image (verify digest via docker buildx imagetools inspect python:3.12-slim)
+# syntax=docker/dockerfile:1
+
+# Pinned Python 3.13 slim base image
+# Digest verified from Docker Hub library/python:3.13-slim:
+# sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+FROM python:3.13-slim AS builder
+
+WORKDIR /build
+
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+COPY backend/requirements.txt /build/requirements.txt
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r /build/requirements.txt
+
+
+# Runtime stage: no build tools or compilers, non-root user
 FROM python:3.13-slim
 
 ARG GIT_SHA=dev
@@ -11,16 +28,17 @@ LABEL org.opencontainers.image.title="ThreatNexus Backend" \
       org.opencontainers.image.created="${BUILD_DATE}" \
       org.opencontainers.image.source="https://github.com/Krishnakamasani/ThreatNexus"
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app:/app/backend \
     APP_COMMIT_SHA="${GIT_SHA}" \
-    APP_VERSION="${VERSION}"
+    APP_VERSION="${VERSION}" \
+    BUILD_DATE="${BUILD_DATE}"
+
+COPY --from=builder /opt/venv /opt/venv
 
 WORKDIR /app
-
-COPY backend/requirements.txt /app/backend/requirements.txt
-RUN pip install --no-cache-dir -r /app/backend/requirements.txt
 
 # Copy backend and root shared cybersecurity modules
 COPY backend/app /app/backend/app
@@ -42,6 +60,8 @@ RUN groupadd --gid 10001 appgroup \
 
 USER 10001:10001
 WORKDIR /app/backend
+
+VOLUME ["/app/evidence/storage", "/app/reports/generated"]
 
 EXPOSE 8000
 

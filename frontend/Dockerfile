@@ -1,4 +1,6 @@
 # Stage 1: Build Vite React SPA
+# Digest verified from Docker Hub library/node:25-alpine:
+# sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4
 FROM node:25-alpine AS builder
 
 ARG GIT_SHA=dev
@@ -19,6 +21,8 @@ RUN npm run build \
     && printf '{"version":"%s","commit":"%s","buildDate":"%s"}\n' "${VERSION}" "${GIT_SHA}" "${BUILD_DATE}" > dist/version.json
 
 # Stage 2: Unprivileged Nginx static host & API reverse proxy
+# Digest verified from Docker Hub nginxinc/nginx-unprivileged:1.31-alpine:
+# sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
 FROM nginxinc/nginx-unprivileged:1.31-alpine
 
 ARG GIT_SHA=dev

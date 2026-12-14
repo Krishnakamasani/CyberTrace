@@ -10,6 +10,9 @@ Set-Location $RepoRoot
 if (Test-Path "C:\Program Files\Docker\Docker\resources\bin") {
     $env:Path += ";C:\Program Files\Docker\Docker\resources\bin"
 }
+if (Test-Path "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin") {
+    $env:Path += ";$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin"
+}
 
 $GitSha = (git rev-parse HEAD 2>$null)
 if (-not $GitSha) { $GitSha = "dev" }
