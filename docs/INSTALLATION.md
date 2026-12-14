@@ -7,8 +7,10 @@
 
 ## 1. Docker Quick Install (Recommended)
 
+> **Verification Note:** Local Python (`3.11.9`) and Node (`24.4.1`) setup, lint, unit/security tests, and Vite build were executed and verified on this host. Container build/runtime commands marked `(unverified locally)` require a running Docker Engine daemon (validated in CI [`.github/workflows/docker.yml`](../.github/workflows/docker.yml)).
+
 ```bash
-git clone https://github.com/Bhanu9160/ThreatNexus.git
+git clone https://github.com/Krishnakamasani/ThreatNexus.git
 cd ThreatNexus
 cp .env.example .env
 ```
@@ -16,15 +18,15 @@ cp .env.example .env
 Edit `.env` and set strong non-default values for `POSTGRES_PASSWORD` and `JWT_SECRET` (at least 32 characters; generate with `openssl rand -hex 32`).
 
 ```bash
-# Build images tagged with current Git commit SHA
+# Build images tagged with current Git commit SHA (unverified locally without Docker daemon)
 ./scripts/build-images.sh        # Linux/macOS
 # PowerShell on Windows: .\scripts\build-images.ps1
 
-# Start stack (db -> alembic upgrade head -> backend -> nginx)
+# Start stack (db -> alembic upgrade head -> backend -> nginx) (unverified locally)
 docker compose up -d --wait
 ```
 
-Verify running stack and seed demo data:
+Verify running stack and seed demo data `(unverified locally)`:
 
 ```bash
 curl -s http://localhost:8080/api/health

@@ -3,6 +3,7 @@
 .env
 .env.*
 !.env.example
+!frontend/.env.example
 **/.venv
 **/venv
 **/__pycache__
@@ -15,9 +16,16 @@
 **/playwright-report
 **/test-results
 evidence/storage/*
+!evidence/storage/.gitkeep
 reports/generated/*
+!reports/generated/.gitkeep
 docs/
 *.md
 *.pdf
 *.log
 *.dump
+*.sql
+*.tar.gz
+*.tgz
+*.db
+*.sqlite
