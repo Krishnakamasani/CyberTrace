@@ -4,11 +4,11 @@
 
 1. On destination machine, clone the repository and checkout the target branch:
    ```bash
-   git clone https://github.com/Bhanu9160/ThreatNexus.git
+   git clone https://github.com/Krishnakamasani/ThreatNexus.git
    cd ThreatNexus
    ```
 2. Create `.env` from `.env.example` and populate fresh destination secrets (`POSTGRES_PASSWORD`, `JWT_SECRET`, `CORS_ORIGINS`, `HTTP_PORT`).
-3. Build tagged images and start:
+3. Build tagged images and start `(unverified locally without Docker daemon)`:
    ```bash
    ./scripts/build-images.sh
    docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait
