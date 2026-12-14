@@ -165,7 +165,7 @@ else
 fi
 
 if [[ -n "${PYTHON_BIN}" ]] && "${PYTHON_BIN}" -m pytest --version >/dev/null 2>&1; then
-    if (cd backend && "${PYTHON_BIN}" -m pytest -v --cov=app --cov-report=term-missing); then
+    if (cd backend && env -u JWT_SECRET -u DATABASE_URL "${PYTHON_BIN}" -m pytest -v --cov=app --cov-report=term-missing); then
         record_result "Backend tests + coverage" "PASS" "pytest --cov passed"
     else
         record_result "Backend tests + coverage" "FAIL" "pytest failed"

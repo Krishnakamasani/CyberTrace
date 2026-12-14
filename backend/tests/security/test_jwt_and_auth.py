@@ -72,12 +72,14 @@ def test_login_no_user_enumeration_and_rate_limiting(client: TestClient, seeded_
     assert "Retry-After" in limited.headers
 
 
-def test_production_config_rejects_default_or_short_jwt_secret():
+def test_production_config_rejects_default_or_short_jwt_secret(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("JWT_SECRET", raising=False)
     with pytest.raises(ValueError, match="JWT_SECRET"):
-        Settings(environment="production", jwt_secret="short-secret")
+        Settings(_env_file=None, environment="production", jwt_secret="short-secret")
     with pytest.raises(ValueError, match="JWT_SECRET"):
-        Settings(environment="production")
+        Settings(_env_file=None, environment="production")
     valid = Settings(
+        _env_file=None,
         environment="production",
         jwt_secret="9d7f2a8c4e1b6f3d0a5c8e2b7f4a1d9c6e3b0a7f5d2c8e1b4a6f9c0d3e7b2a5f",
     )

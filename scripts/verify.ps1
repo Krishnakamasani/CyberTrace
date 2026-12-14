@@ -177,9 +177,18 @@ try {
         & $PythonExe -m pytest --version 2>&1 | Out-Null
         if ($LASTEXITCODE -eq 0) {
             Push-Location "$RepoRoot\backend"
-            & $PythonExe -m pytest -v --cov=app --cov-report=term-missing
-            $beCode = $LASTEXITCODE
-            Pop-Location
+            $prevJwt = $env:JWT_SECRET
+            $prevDb = $env:DATABASE_URL
+            Remove-Item Env:JWT_SECRET -ErrorAction SilentlyContinue
+            Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+            try {
+                & $PythonExe -m pytest -v --cov=app --cov-report=term-missing
+                $beCode = $LASTEXITCODE
+            } finally {
+                if ($null -ne $prevJwt) { $env:JWT_SECRET = $prevJwt }
+                if ($null -ne $prevDb) { $env:DATABASE_URL = $prevDb }
+                Pop-Location
+            }
             if ($beCode -eq 0) { Add-Result "Backend tests + coverage" "PASS" "pytest --cov passed" }
             else { Add-Result "Backend tests + coverage" "FAIL" "Exit $beCode" }
         } else {
