@@ -29,6 +29,7 @@ class Evidence(Base):
     sha256: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     integrity_status: Mapped[str] = mapped_column(String(32), nullable=False, default="PENDING")
+    org_id: Mapped[str] = mapped_column(String(64), nullable=False, default="default-org", index=True)
     collected_by: Mapped[uuid.UUID | None] = mapped_column(
         UUIDType, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

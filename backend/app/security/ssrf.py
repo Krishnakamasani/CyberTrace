@@ -53,7 +53,12 @@ def validate_safe_external_url(raw_url: str) -> str:
     try:
         infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
         for info in infos:
-            addr_str = info[4][0].split("%")[0]
+            raw_addr = info[4][0]
+            addr_str = (
+                raw_addr.decode("utf-8", errors="ignore")
+                if isinstance(raw_addr, bytes)
+                else str(raw_addr)
+            ).split("%")[0]
             try:
                 resolved = ipaddress.ip_address(addr_str)
                 if _is_unsafe_ip(resolved):

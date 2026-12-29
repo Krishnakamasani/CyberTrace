@@ -20,12 +20,15 @@ from app.api import (  # noqa: E402
     auth_router,
     evidence_router,
     forensics_router,
+    graph_router,
     incidents_router,
     intelligence_router,
     investigation_router,
     iocs_router,
     mitre_router,
     reports_router,
+    settings_router,
+    ws_router,
 )
 from app.config import settings  # noqa: E402
 from app.database.connection import engine  # noqa: E402
@@ -68,6 +71,7 @@ async def add_security_headers(request: Request, call_next) -> Response:
 for router in (
     auth_router,
     iocs_router,
+    graph_router,
     intelligence_router,
     incidents_router,
     evidence_router,
@@ -76,6 +80,8 @@ for router in (
     mitre_router,
     reports_router,
     analytics_router,
+    settings_router,
+    ws_router,
 ):
     app.include_router(router)
 

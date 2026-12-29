@@ -115,12 +115,16 @@ export default function Settings() {
     try {
       const res = await services.settings.rotateMockKey(user);
       setApiConfig((prev) => ({ ...prev, maskedKey: res.maskedKey }));
+      const tokenDisplay = res.oneTimeToken || res.oneTimeDemoToken;
       addToast({
-        title: 'DEMO API Key Rotated (One-Time Synthetic Token)',
-        message: `${res.oneTimeDemoToken} — never shown again.`,
+        title: env.useDemoData
+          ? 'DEMO API Key Rotated (One-Time Synthetic Token)'
+          : 'API Key Rotated (One-Time Secret)',
+        message: `${tokenDisplay} — stored hashed on server; never shown again.`,
         tone: 'info',
         durationMs: 7000,
       });
+      retry();
     } catch (err) {
       addToast({ title: 'Rotate Failed', message: err?.message || 'Error', tone: 'critical' });
     }

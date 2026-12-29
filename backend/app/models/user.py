@@ -24,6 +24,7 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(128), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="VIEWER", index=True)
+    org_id: Mapped[str] = mapped_column(String(64), nullable=False, default="default-org", index=True)
     department: Mapped[str | None] = mapped_column(String(128), nullable=True)
     avatar_initials: Mapped[str | None] = mapped_column(String(8), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

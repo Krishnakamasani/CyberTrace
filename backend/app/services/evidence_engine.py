@@ -104,6 +104,7 @@ def store_evidence_artifact(
         sha256=digest,
         size_bytes=len(content),
         integrity_status="VERIFIED",
+        org_id=getattr(incident, "org_id", "default-org") or "default-org",
         collected_by=actor.id,
         storage_path=str(stored_path),
         custody_chain=[

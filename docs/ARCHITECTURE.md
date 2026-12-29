@@ -29,3 +29,9 @@ flowchart TD
 - **Exposed Port:** Only Nginx (`frontend`) publishes `${HTTP_PORT:-8080}:8080` on the host. PostgreSQL (`db:5432`) and FastAPI (`backend:8000`) are isolated on the private `threatnexus_net` bridge network.
 - **Persistent Named Volumes:** `db_data` (`/var/lib/postgresql/data`), `uploads` (`/app/evidence/storage`), `reports_data` (`/app/reports/generated`).
 - **Commit Traceability:** Running containers expose `commit` via `GET /api/health` (backend) and `GET /version.json` (frontend), matching OCI label `org.opencontainers.image.revision`.
+
+## Analytics Formulas, WebSocket Auth & Tenant Isolation
+- **MTTD (`mttd_minutes`):** Mean across bucket incidents of `(incident.created_at - min(linked_event.timestamp))` in minutes (clamped `>= 0.0`), falling back to `0.0` when an incident has no linked events.
+- **MTTR (`mttr_hours`):** Mean across incidents resolved (`CONTAINED`, `ERADICATED`, `RECOVERED`, `CLOSED`) within the UTC bucket of `(incident.updated_at - incident.created_at)` in hours.
+- **WebSocket Alert Stream (`WS /api/ws/alerts`):** Rejects `?token=` query parameters (close code `4401`) so JWTs never appear in server/proxy access logs. Clients authenticate either via `Sec-WebSocket-Protocol: bearer.<jwt>` or a first JSON frame `{"type": "auth", "token": "<jwt>"}` within 10s, and receive org-scoped broadcasts (`ioc_created`, `incident_updated`, `evidence_verified`, `alert`).
+- **Multi-Tenant (`org_id`) & API Keys:** Incidents, evidence, reports, user/org settings, and API keys carry `org_id` and enforce `assert_same_org()` at the API boundary. API keys are generated via `secrets.token_urlsafe(32)`, stored strictly as SHA-256 digests (`key_hash`) with prefix/last-4 metadata, and returned in plaintext once on creation/rotation.

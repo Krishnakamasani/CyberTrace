@@ -135,3 +135,31 @@ def require_permission(permission: str) -> Callable[..., User]:
         return current_user
 
     return _checker
+
+
+def assert_same_org(
+    actor: User,
+    target_org_id: str | None,
+    *,
+    db: Session | None = None,
+    resource_type: str = "resource",
+    resource_id: str = "",
+) -> None:
+    """Enforce organization isolation (prevents cross-tenant BOLA/IDOR)."""
+    actor_org = (getattr(actor, "org_id", None) or "default-org").strip()
+    resource_org = (target_org_id or "default-org").strip()
+    if actor_org != resource_org:
+        if db is not None:
+            record_audit_log(
+                db,
+                action="TENANT_ISOLATION_DENIED",
+                resource_type=resource_type,
+                resource_id=resource_id,
+                actor=actor,
+                detail=f"Blocked cross-org access from '{actor_org}' to '{resource_org}'",
+                commit=True,
+            )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied for cross-organization resource.",
+        )

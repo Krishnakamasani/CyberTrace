@@ -18,7 +18,7 @@ from app.schemas.user import (
     UserOut,
 )
 from app.security.authentication import authenticate_user, get_current_user
-from app.security.authorization import Role, require_roles
+from app.security.authorization import Role, assert_same_org, require_roles
 from app.security.jwt import create_access_token
 from app.security.password import hash_password
 from app.security.rate_limit import client_ip_from_request, rate_limiter
@@ -112,11 +112,14 @@ def get_me(current_user: User = Depends(get_current_user)):
 
 @router.get("/api/auth/users", response_model=list[UserOut])
 def list_users(
-    _admin: User = Depends(require_roles(Role.ADMIN)),
+    admin_user: User = Depends(require_roles(Role.ADMIN)),
     db: Session = Depends(get_db),
 ):
-    """List all platform users (ADMIN only)."""
-    users = db.scalars(select(User).order_by(User.created_at.asc())).all()
+    """List platform users in the caller's organization (ADMIN only)."""
+    org_id = getattr(admin_user, "org_id", "default-org") or "default-org"
+    users = db.scalars(
+        select(User).where(User.org_id == org_id).order_by(User.created_at.asc())
+    ).all()
     return [UserOut.model_validate(u) for u in users]
 
 
@@ -141,12 +144,14 @@ def create_user(
         )
 
     initials = "".join(part[0].upper() for part in payload.full_name.split()[:2]) or "TN"
+    admin_org = getattr(admin_user, "org_id", "default-org") or "default-org"
     user = User(
         username=norm_username,
         email=norm_email,
         full_name=payload.full_name.strip(),
         password_hash=hash_password(payload.password),
         role=payload.role.value,
+        org_id=payload.org_id if payload.org_id != "default-org" else admin_org,
         department=payload.department,
         avatar_initials=initials[:4],
     )
@@ -180,6 +185,9 @@ def update_user_role(
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    assert_same_org(
+        admin_user, target.org_id, db=db, resource_type="user", resource_id=str(target.id)
+    )
 
     previous_role = target.role
     target.role = payload.role.value
