@@ -58,7 +58,7 @@ COPY scripts /app/scripts
 # hadolint ignore=DL3005
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/* \
+    && rm -rf /var/lib/apt/lists/* /usr/local/lib/python*/ensurepip \
     && groupadd --gid 10001 appgroup \
     && useradd --uid 10001 --gid appgroup --shell /usr/sbin/nologin --create-home appuser \
     && mkdir -p /app/evidence/storage /app/reports/generated \

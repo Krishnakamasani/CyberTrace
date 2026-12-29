@@ -126,7 +126,7 @@ else
     record_result "Hadolint" "BLOCKED" "hadolint not installed"
 fi
 
-if command -v npm >/dev/null 2>&1; then
+if command -v npm >/dev/null 2>&1 && [[ -d frontend/node_modules ]]; then
     if (cd frontend && npm run lint); then
         record_result "Frontend lint" "PASS" "eslint clean"
     else
@@ -268,8 +268,9 @@ else
         record_result "Auth 200 & RBAC 403" "FAIL" "Admin=${ADMIN_CODE} Viewer=${RBAC_CODE}"
     fi
 
-    WS_BAD_HDR="$(curl -sS --max-time 2 -i -N -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" "${BASE}/api/ws/alerts?token=${ADMIN_TOKEN}" 2>/dev/null || true)"
-    WS_OK_HDR="$(curl -sS --max-time 2 -i -N -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" -H "Sec-WebSocket-Protocol: bearer.${ADMIN_TOKEN}" "${BASE}/api/ws/alerts" 2>/dev/null || true)"
+    WS_KEY="$(python3 -c 'import base64,os; print(base64.b64encode(os.urandom(16)).decode())')"
+    WS_BAD_HDR="$(curl -sS --max-time 2 -i -N -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: ${WS_KEY}" "${BASE}/api/ws/alerts?token=${ADMIN_TOKEN}" 2>/dev/null || true)"
+    WS_OK_HDR="$(curl -sS --max-time 2 -i -N -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: ${WS_KEY}" -H "Sec-WebSocket-Protocol: bearer.${ADMIN_TOKEN}" "${BASE}/api/ws/alerts" 2>/dev/null || true)"
     if ! echo "${WS_BAD_HDR}" | grep -qi "101 Switching Protocols" && echo "${WS_OK_HDR}" | grep -qi "101 Switching Protocols"; then
         record_result "WebSocket handshake" "PASS" "Nginx upgraded Sec-WebSocket-Protocol JWT (101) and rejected ?token= query"
     else

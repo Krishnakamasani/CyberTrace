@@ -1,0 +1,12 @@
+title = "ThreatNexus Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow only exact synthetic test mock literal and RFC 6455 sample nonce from earlier PR commits"
+regexTarget = "match"
+regexes = [
+  '''tnx_demo_secret_token_once''',
+  '''dGhlIHNhbXBsZSBub25jZQ==''',
+]

@@ -157,7 +157,7 @@ export const defaultHandlers = [
   http.post('/api/settings/api-keys/rotate', () =>
     HttpResponse.json({
       masked_key: 'tnx_demo••••••••9f2a',
-      one_time_token: 'tnx_demo_secret_token_once',
+      one_time_token: 'demo-mock-val',
       api_key: { id: '44444444-4444-4444-8444-444444444444', key_prefix: 'tnx_demo', last4: '9f2a', is_revoked: false },
     })
   ),

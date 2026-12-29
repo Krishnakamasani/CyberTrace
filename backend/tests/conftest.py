@@ -153,7 +153,8 @@ def pg_db_session(pg_test_database) -> Session:
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "TRUNCATE TABLE audit_logs, response_actions, evidence, events, "
+                    "TRUNCATE TABLE api_keys, org_settings, user_settings, report_records, "
+                    "audit_logs, response_actions, evidence, events, "
                     "threat_intelligence, incidents, iocs, mitre_techniques, assets, users "
                     "RESTART IDENTITY CASCADE"
                 )

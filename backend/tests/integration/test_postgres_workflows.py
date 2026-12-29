@@ -24,7 +24,7 @@ def test_alembic_second_upgrade_is_noop(pg_test_database):
     command.upgrade(pg_test_database["alembic_cfg"], "head")
     with pg_test_database["engine"].connect() as conn:
         rev = conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-    assert rev == "0001_initial_schema"
+    assert rev == "0002_gaps_org_reports_settings"
 
 
 def test_postgres_concurrent_ioc_deduplication_single_row(pg_test_database, pg_db_session: Session):

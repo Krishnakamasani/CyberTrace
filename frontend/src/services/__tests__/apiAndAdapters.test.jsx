@@ -151,6 +151,6 @@ describe('Axios API Client, Interceptors & Adapters', () => {
 
     const rot = await realServices.settings.rotateMockKey();
     expect(rot.maskedKey).toBe('tnx_demo••••••••9f2a');
-    expect(rot.oneTimeToken).toBe('tnx_demo_secret_token_once');
+    expect(rot.oneTimeToken).toBe('demo-mock-val');
   });
 });
