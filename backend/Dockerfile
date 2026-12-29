@@ -3,7 +3,7 @@
 # Pinned Python 3.13 slim base image
 # Digest verified from Docker Hub library/python:3.13-slim:
 # sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
-FROM python:3.13-slim AS builder
+FROM python:3.15-slim AS builder
 
 WORKDIR /build
 
@@ -16,7 +16,7 @@ RUN pip install --no-cache-dir -r /build/requirements.txt \
 
 
 # Runtime stage: no build tools or compilers, non-root user
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 ARG GIT_SHA=dev
 ARG VERSION=2.0.0
