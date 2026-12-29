@@ -13,9 +13,9 @@
 All nine backend API gaps (`GAP-001`–`GAP-009`), multi-tenant `org_id` isolation, public module tree wiring (`forensics/`, `evidence/`, `incident_response/`, `threat_intelligence/`, `reports/templates/`), TypeScript/mypy fixes, and frontend `realServices` + `realtime.js` WebSocket integrations are complete. Every locally runnable code-quality, type-check, unit/security test, frontend lint/Vitest/Vite production build, npm audit, Bandit SAST, and documentation consistency check **`PASS`**es cleanly.
 
 ### Failures & Local Blockers Preventing Unconditional `Ready`
-1. **`backend_pip_audit` (`FAIL`):** `pip-audit` detected `pillow 13.0.0 | CVE-2026-137940` (transitive dependency of `reportlab 5.1.3`; `13.0.0` is the latest PyPI release with no patched version listed yet).
+1. **`backend_pip_audit` (`FAIL`):** `pip-audit` detected `pillow 13.0.0 | CVE-2026-137940` (`CVSS 5.7 Medium`, `ImageMath` `DIV_I`/`MOD_I` integer overflow; transitive dependency of `reportlab 5.1.3`; `13.0.0` is currently the latest version available on PyPI). ThreatNexus does not decode untrusted images via Pillow `ImageMath`.
 2. **`backend_postgres_integration` (`BLOCKED`):** Local PostgreSQL 18 service (`postgresql-x64-18`) is running on `127.0.0.1:5432`, but requires the `postgres` password (`fe_sendauth: no password supplied`) and `TEST_DATABASE_URL` is unset. Live PostgreSQL migration checks, `pg_dump`/`pg_restore`, the 44+ PostgreSQL integration/RBAC-matrix tests (`tests/integration/`, `tests/security/test_authz_matrix.py`), and the 3 `pg_client` tests in `test_injection_ssrf_uploads_headers.py` remain blocked until `TEST_DATABASE_URL` is provisioned.
-3. **`docker_runtime` (`BLOCKED`):** Docker Desktop / `docker` CLI is not installed on this Windows host (requires administrator installation). Container image builds, `docker compose up`, `nginx -t`, and Nginx reverse-proxy E2E checks remain blocked locally.
+3. **`docker_runtime` (`BLOCKED`):** Docker CLI `29.10.2` and Compose `v5.8.1` are installed (`docker compose --env-file .env.example config -q` passes for dev + prod), but the Docker Desktop daemon (`//./pipe/dockerDesktopLinuxEngine`) is not running on this Windows host. Container image builds, `docker compose up`, `nginx -t`, and Nginx reverse-proxy E2E checks remain blocked locally; CI Hadolint (`DL3013` in `backend/Dockerfile:14`), Debian OS security upgrade steps for Trivy (`backend/Dockerfile`), and WebSocket smoke check (`scripts/verify.sh`) have been patched on this branch for CI execution.
 4. **External Static/Security CLI Scanners (`BLOCKED`):** `hadolint`, `actionlint`, `gitleaks`, `trivy`, `semgrep`, and `checkov` (dependency conflict with `fastapi`/`pydantic` in shared venv) are not installed locally on Windows and are configured to execute in GitHub Actions CI.
 
 ---
@@ -40,7 +40,8 @@ All nine backend API gaps (`GAP-001`–`GAP-009`), multi-tenant `org_id` isolati
 - **Python (venv):** `Python 3.12.6` (`pytest 9.2.0`, `ruff 0.17.7`, `mypy 2.4.1`, `bandit 1.9.4`, `pip-audit 2.10.1`)
 - **Node / Frontend:** `Node v24.4.1`, `npm 11.4.2`, `eslint v10.16.0`, `vitest 5.1.2`, `playwright 1.66.0`
 - **Database Service Detected:** PostgreSQL 18 (`postgresql-x64-18` running on `127.0.0.1:5432`)
-- **Not Installed Locally:** `docker`, `hadolint`, `actionlint`, `gitleaks`, `trivy`, `semgrep`
+- **Docker CLI:** `Docker 29.10.2`, `Compose v5.8.1` (`dockerDesktopLinuxEngine` daemon stopped locally)
+- **Not Installed Locally:** `hadolint`, `actionlint`, `gitleaks`, `trivy`, `semgrep`
 
 ---
 
@@ -78,7 +79,8 @@ Generated in [reports/verification/verification_results.json](reports/verificati
 | `frontend_vite_build` | Yes | `PASS` | Built in `858ms`; `index-*.js` `239.88 kB` (`74.23 kB` gzip), `vendor-react` `218.22 kB` (`68.14 kB` gzip), `vendor-recharts` `516.60 kB` (`145.06 kB` gzip) |
 | `frontend_npm_audit` | Yes | `PASS` | `npm audit --omit=dev` — `0 vulnerabilities` |
 | `docs_consistency` | Yes | `PASS` | `python scripts/check_docs_consistency.py` — Exited `0` |
-| `docker_runtime` | Yes | `BLOCKED` | Docker Desktop / CLI not installed on host |
+| `docker_compose_config` | Yes | `PASS` | `docker compose --env-file .env.example config -q` (dev + prod) — Exited `0` |
+| `docker_runtime` | Yes | `BLOCKED` | Docker CLI `29.10.2` present, Docker Desktop daemon not running |
 | `scanner_hadolint` .. `scanner_semgrep` | No | `BLOCKED` | External security CLIs not installed locally |
 
 ---
@@ -101,12 +103,8 @@ Full details in [docs/SECURITY_AUDIT_REPORT.md](docs/SECURITY_AUDIT_REPORT.md):
 
 ---
 
-## 8. Remaining Manual Actions & Git Push Approval
+## 8. Remaining Manual Actions & Git Push Status
 
 1. **Provision `TEST_DATABASE_URL`** on PostgreSQL 18 (create `threatnexus_dev` / `threatnexus_test`) and re-run `.\scripts\verify_all.ps1` to execute PostgreSQL integration, Alembic live upgrade, and RBAC matrix tests.
-2. **Install Docker Desktop** (admin install) to validate `docker-compose.yml`, Nginx proxy routing, and backup/restore tests locally, or run via GitHub Actions CI.
-3. **Track `pillow` upstream update** for `CVE-2026-137940`.
-4. **Remote push command (awaiting explicit approval):**
-   ```powershell
-   git push -u origin audit/complete-repair
-   ```
+2. **Install Docker Desktop** (admin install) to validate `docker-compose.yml`, Nginx proxy routing, and backup/restore tests locally, or open a PR from `audit/complete-repair` to `main` to trigger GitHub Actions CI/Docker/Security workflows.
+3. **Track `pillow` upstream update** (`>=13.1.0` once published on PyPI) for `CVE-2026-137940`.

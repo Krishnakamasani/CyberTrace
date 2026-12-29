@@ -11,8 +11,8 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 COPY backend/requirements.txt /build/requirements.txt
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r /build/requirements.txt
+RUN pip install --no-cache-dir -r /build/requirements.txt \
+    && rm -rf /opt/venv/lib/python*/site-packages/pip* /opt/venv/bin/pip*
 
 
 # Runtime stage: no build tools or compilers, non-root user
@@ -47,12 +47,19 @@ COPY backend/alembic.ini /app/backend/alembic.ini
 COPY backend/pyproject.toml /app/backend/pyproject.toml
 COPY backend/docker-entrypoint.sh /app/backend/docker-entrypoint.sh
 COPY detection /app/detection
+COPY evidence /app/evidence
 COPY forensics /app/forensics
 COPY incident_response /app/incident_response
+COPY reports /app/reports
 COPY threat_intelligence /app/threat_intelligence
 COPY scripts /app/scripts
 
-RUN groupadd --gid 10001 appgroup \
+# Patch upstream Debian base OS security updates and configure non-root runtime dirs
+# hadolint ignore=DL3005
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 appgroup \
     && useradd --uid 10001 --gid appgroup --shell /usr/sbin/nologin --create-home appuser \
     && mkdir -p /app/evidence/storage /app/reports/generated \
     && chown -R appuser:appgroup /app/evidence /app/reports /app/backend \

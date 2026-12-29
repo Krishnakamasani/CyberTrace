@@ -174,9 +174,17 @@ if (Test-Path $VenvPy) {
 # 9. Docker runtime & external security CLIs
 $DockerCmd = Get-Command docker -ErrorAction SilentlyContinue
 if ($DockerCmd) {
-    Invoke-Check -Name "docker_compose_config" -Required $true -CommandText "docker compose -f docker-compose.yml config -q" -Action {
+    Invoke-Check -Name "docker_compose_config" -Required $true -CommandText "docker compose --env-file .env.example -f docker-compose.yml config -q" -Action {
         Set-Location $RepoRoot
-        & docker compose -f docker-compose.yml config -q
+        & docker compose --env-file .env.example -f docker-compose.yml config -q
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.prod.yml config -q
+    }
+    $null = & docker info 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        Add-Result -Check "docker_runtime" -Status "BLOCKED" -Required $true -StartedAt ((Get-Date).ToUniversalTime().ToString("o")) -DurationMs 0 -Command "docker info" -Summary "BLOCKED: Docker CLI installed, but Docker Desktop engine daemon is not running" -LogPath ""
+    } else {
+        Add-Result -Check "docker_runtime" -Status "NOT RUN" -Required $true -StartedAt ((Get-Date).ToUniversalTime().ToString("o")) -DurationMs 0 -Command "docker info" -Summary "Docker daemon reachable; run scripts/verify.sh for container E2E" -LogPath ""
     }
 } else {
     Add-Result -Check "docker_runtime" -Status "BLOCKED" -Required $true -StartedAt ((Get-Date).ToUniversalTime().ToString("o")) -DurationMs 0 -Command "docker info && docker compose config" -Summary "BLOCKED: Docker Desktop/CLI not installed on Windows host (requires admin installer)" -LogPath ""

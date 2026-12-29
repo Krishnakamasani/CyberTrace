@@ -11,7 +11,7 @@
     "vitest":  "vitest/5.1.2 win32-x64 node-v24.4.1",
     "playwright":  "Version 1.66.0",
     "postgresql":  "PostgreSQL 18 (postgresql-x64-18 running on 127.0.0.1:5432)",
-    "docker":  "BLOCKED (Docker Desktop not installed on host)",
+    "docker":  "Docker version 29.10.2 / Compose v5.8.1 (Desktop engine daemon stopped)",
     "hadolint":  "BLOCKED (not installed)",
     "actionlint":  "BLOCKED (not installed)",
     "gitleaks":  "BLOCKED (not installed)",
