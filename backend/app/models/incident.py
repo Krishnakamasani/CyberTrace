@@ -25,6 +25,7 @@ class Incident(Base):
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="NEW", index=True)
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     risk_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    org_id: Mapped[str] = mapped_column(String(64), nullable=False, default="default-org", index=True)
     assigned_to: Mapped[uuid.UUID | None] = mapped_column(
         UUIDType, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )

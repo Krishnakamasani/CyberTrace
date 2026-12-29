@@ -1,8 +1,74 @@
 """Pydantic schemas for Forensics Parsing, Investigation Orchestration, and Risk Math."""
 
+import uuid
+from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ReportRecordOut(BaseModel):
+    """Persisted PDF report metadata DTO (GAP-007)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    report_code: str
+    report_type: str
+    title: str
+    subject_id: str
+    incident_uuid: uuid.UUID
+    org_id: str
+    created_by: uuid.UUID | None = None
+    filename: str
+    size_bytes: int
+    sha256: str
+    is_synthetic: bool
+    created_at: datetime
+
+
+class UserSettingsIn(BaseModel):
+    """User preferences payload (GAP-009)."""
+
+    theme: str = Field(default="dark", pattern=r"^(dark|dim|system)$")
+    utc_timestamps: bool = False
+    notifications: dict[str, Any] = Field(default_factory=dict)
+
+
+class OrgSettingsIn(BaseModel):
+    """Admin-only organization settings payload (GAP-009)."""
+
+    api_timeout_ms: int = Field(default=15000, ge=1000, le=120000)
+    min_alert_severity: str = Field(default="HIGH", pattern=r"^(LOW|MEDIUM|HIGH|CRITICAL)$")
+    require_reauth_destructive: bool = True
+
+
+class SettingsUpdateRequest(BaseModel):
+    """Combined settings update payload (GAP-009)."""
+
+    user_settings: UserSettingsIn | None = None
+    org_settings: OrgSettingsIn | None = None
+
+
+class ApiKeyRotateRequest(BaseModel):
+    """API key rotation request (GAP-009)."""
+
+    name: str = Field(default="primary", min_length=1, max_length=64)
+
+
+class ApiKeyOut(BaseModel):
+    """Masked API key DTO (never exposes raw secret or hash)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    org_id: str
+    name: str
+    key_prefix: str
+    last4: str
+    is_revoked: bool
+    created_at: datetime
+    revoked_at: datetime | None = None
 
 
 class ForensicParseRequest(BaseModel):

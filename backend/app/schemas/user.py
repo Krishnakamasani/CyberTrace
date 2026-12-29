@@ -24,6 +24,7 @@ class RegisterUserRequest(BaseModel):
     full_name: str = Field(..., min_length=1, max_length=128)
     password: str = Field(..., min_length=8, max_length=72)
     role: Role = Role.VIEWER
+    org_id: str = Field(default="default-org", min_length=1, max_length=64)
     department: str | None = Field(default=None, max_length=128)
 
 
@@ -44,6 +45,7 @@ class UserOut(BaseModel):
     email: str
     full_name: str
     role: str
+    org_id: str = "default-org"
     department: str | None = None
     avatar_initials: str | None = None
     is_active: bool

@@ -58,6 +58,22 @@ function triggerBlobDownload(blob, filename) {
   URL.revokeObjectURL(url);
 }
 
+function mapTrendPoint(pt) {
+  return {
+    date: pt.date,
+    critical: Number(pt.critical || 0),
+    high: Number(pt.high || 0),
+    medium: Number(pt.medium || 0),
+    low: Number(pt.low || 0),
+    totalEvents: Number(pt.total_events || 0),
+    incidentsOpened: Number(pt.incidents_opened || 0),
+    incidentsClosed: Number(pt.incidents_closed || 0),
+    avgRisk: Number(pt.avg_risk || 0),
+    mttdMinutes: Number(pt.mttd_minutes || 0),
+    mttrHours: Number(pt.mttr_hours || 0),
+  };
+}
+
 export const realServices = {
   auth: {
     async login({ email, password }) {
@@ -87,11 +103,18 @@ export const realServices = {
   },
 
   dashboard: {
-    async getSummary() {
-      const [overview, incRes, iocRes] = await Promise.all([
+    async getSummary(range = '30d') {
+      const trendParams =
+        range && typeof range === 'object' && range.start && range.end
+          ? { from: range.start, to: range.end, bucket: 'day' }
+          : { range: typeof range === 'string' ? range : '30d', bucket: range === '24h' ? 'hour' : 'day' };
+
+      const [overview, incRes, iocRes, trendsRes, feedsRes] = await Promise.all([
         apiClient.get('/analytics/overview'),
-        apiClient.get('/incidents'),
+        apiClient.get('/incidents', { params: { page: 1, page_size: 20, sort_by: 'priority', sort_dir: 'asc' } }),
         apiClient.get('/iocs', { params: { page: 1, page_size: 20 } }),
+        apiClient.get('/analytics/trends', { params: trendParams }).catch(() => null),
+        apiClient.get('/intelligence/feeds').catch(() => null),
       ]);
 
       const incidents = (incRes?.rows || []).map((r) => mapIncident(r));
@@ -107,6 +130,16 @@ export const realServices = {
         iocs: Number(iocBySev[sev] || 0),
       }));
 
+      const connectors = (feedsRes?.rows || []).map((c) => ({
+        id: c.id,
+        name: c.name,
+        type: c.type,
+        recordCount: Number(c.record_count || 0),
+        lastSync: c.last_sync || '',
+        health: c.health,
+        isSynthetic: Boolean(c.is_synthetic),
+      }));
+
       return {
         kpis: {
           totalEvents: Number(overview?.counts?.events ?? 0),
@@ -115,17 +148,12 @@ export const realServices = {
           iocCount: Number(overview?.counts?.iocs ?? iocs.length),
           avgRiskScore: Math.round(Number(overview?.avg_ioc_risk ?? 0)),
         },
-        series: [], // GAP-002: no historical time-series endpoint
+        series: (trendsRes?.series || []).map(mapTrendPoint),
         severityCounts,
         recentIncidents: incidents.slice(0, 6),
         recentIocs: iocs.slice(0, 6),
-        connectors: [],
-        isSynthetic: false,
-        gaps: {
-          trends: 'GET /api/analytics/trends',
-          realtime: 'WS /api/ws/alerts',
-          feeds: 'GET /api/intelligence/feeds',
-        },
+        connectors,
+        isSynthetic: connectors.some((c) => c.isSynthetic),
       };
     },
   },
@@ -143,39 +171,31 @@ export const realServices = {
         pageSize = 10,
       } = params;
 
+      const sortMap = {
+        riskScore: 'risk_score',
+        confidence: 'confidence',
+        sightingCount: 'sighting_count',
+        firstSeen: 'first_seen',
+        lastSeen: 'last_seen',
+        normalizedValue: 'normalized_value',
+        type: 'type',
+      };
+
       const queryParams = {
         q: search || '',
         page,
         page_size: pageSize,
+        sort_by: sortMap[sortBy] || 'risk_score',
+        sort_dir: sortDir === 'asc' ? 'asc' : 'desc',
       };
-      if (types.length === 1) queryParams.ioc_type = types[0];
-      if (severities.length === 1) queryParams.risk_level = severities[0];
+      if (types.length > 0) queryParams.types = types.join(',');
+      if (severities.length > 0) queryParams.risk_levels = severities.join(',');
+      if (category) queryParams.category = category;
 
       const res = await apiClient.get('/iocs', { params: queryParams, signal: config.signal });
-      let rows = (res?.rows || []).map(mapIoc);
-
-      if (types.length > 1) {
-        rows = rows.filter((r) => types.includes(r.type));
-      }
-      if (severities.length > 1) {
-        rows = rows.filter((r) => severities.includes(r.riskLevel));
-      }
-      if (category) {
-        rows = rows.filter((r) => r.threatCategory === category);
-      }
-
-      rows.sort((a, b) => {
-        const av = a[sortBy] ?? '';
-        const bv = b[sortBy] ?? '';
-        if (typeof av === 'number' && typeof bv === 'number') {
-          return sortDir === 'asc' ? av - bv : bv - av;
-        }
-        return sortDir === 'asc'
-          ? String(av).localeCompare(String(bv))
-          : String(bv).localeCompare(String(av));
-      });
-
-      const categories = Array.from(new Set(rows.map((r) => r.threatCategory).filter(Boolean)));
+      const rows = (res?.rows || []).map(mapIoc);
+      const categories =
+        res?.categories || Array.from(new Set(rows.map((r) => r.threatCategory).filter(Boolean)));
       return {
         rows,
         total: Number(res?.total ?? rows.length),
@@ -183,19 +203,16 @@ export const realServices = {
         pageSize: Number(res?.page_size ?? pageSize),
         categories,
         isSynthetic: false,
-        partialNotice:
-          types.length > 1 || severities.length > 1 || category
-            ? 'Client-side filter/sort applied to the fetched page (GAP-005).'
-            : null,
       };
     },
 
     async get(id) {
-      const [iocDto, intelDtos, incRes, mitreRes] = await Promise.all([
+      const [iocDto, intelDtos, incRes, mitreRes, eventsRes] = await Promise.all([
         apiClient.get(`/iocs/${encodeURIComponent(id)}`),
         apiClient.get('/intelligence', { params: { limit: 200 } }).catch(() => []),
         apiClient.get('/incidents').catch(() => ({ rows: [] })),
         apiClient.get('/mitre/matrix').catch(() => ({ tactics: [], techniques: [] })),
+        apiClient.get(`/iocs/${encodeURIComponent(id)}/events`, { params: { page: 1, page_size: 50 } }).catch(() => ({ rows: [] })),
       ]);
 
       const ioc = mapIoc(iocDto);
@@ -205,6 +222,26 @@ export const realServices = {
       const relatedIncidents = (incRes?.rows || [])
         .map((r) => mapIncident(r))
         .filter((inc) => inc.iocIds.includes(ioc.id));
+
+      const rawEvents = eventsRes?.rows || [];
+      const events = rawEvents.map((e) => ({
+        id: e.id,
+        eventCode: e.event_code,
+        eventType: e.event_type,
+        timestamp: e.timestamp,
+        severity: e.severity,
+        source: e.source,
+        message: e.message,
+        plane: e.plane,
+        asset: e.asset ? { id: e.asset.id, hostname: e.asset.hostname, ip: e.asset.ip_address, criticality: e.asset.criticality } : null,
+        user: e.user ? { id: e.user.id, username: e.user.username, name: e.user.full_name } : null,
+      }));
+      const assetMap = new Map();
+      const userMap = new Map();
+      for (const e of events) {
+        if (e.asset) assetMap.set(e.asset.id, e.asset);
+        if (e.user) userMap.set(e.user.id, e.user);
+      }
 
       const tacticMap = new Map((mitreRes?.tactics || []).map((t) => [t.id, mapMitreTactic(t)]));
       const techById = new Map(
@@ -229,14 +266,13 @@ export const realServices = {
 
       return {
         ioc,
-        events: [], // GAP-003: GET /api/iocs/{id}/events not implemented
+        events,
         intel,
         relatedIncidents,
-        relatedAssets: [],
-        relatedUsers: [],
+        relatedAssets: Array.from(assetMap.values()),
+        relatedUsers: Array.from(userMap.values()),
         techniques,
         isSynthetic: intel.some((t) => t.isSynthetic),
-        eventsGap: 'GET /api/iocs/{ioc_id}/events',
       };
     },
 
@@ -262,9 +298,13 @@ export const realServices = {
 
   threats: {
     async getOverview() {
-      const [intelDtos, iocRes] = await Promise.all([
+      const [intelDtos, iocRes, feedsRes, actorsRes, malwareRes, campaignsRes] = await Promise.all([
         apiClient.get('/intelligence', { params: { limit: 200 } }),
         apiClient.get('/iocs', { params: { page: 1, page_size: 200 } }),
+        apiClient.get('/intelligence/feeds').catch(() => null),
+        apiClient.get('/intelligence/actors').catch(() => null),
+        apiClient.get('/intelligence/malware').catch(() => null),
+        apiClient.get('/intelligence/campaigns').catch(() => null),
       ]);
       const iocMap = new Map((iocRes?.rows || []).map((dto) => {
         const mapped = mapIoc(dto);
@@ -275,75 +315,55 @@ export const realServices = {
         return { ...mapped, ioc: iocMap.get(mapped.iocId) || null };
       });
 
-      const actorMap = new Map();
-      const malwareMap = new Map();
-      const campaignMap = new Map();
-      const providerMap = new Map();
+      const feeds = (feedsRes?.rows || []).map((f) => ({
+        id: f.id,
+        name: f.name,
+        type: f.type,
+        recordCount: Number(f.record_count || 0),
+        lastSync: f.last_sync || '',
+        health: f.health,
+        detail: f.detail,
+        isSynthetic: Boolean(f.is_synthetic),
+      }));
 
-      for (const rec of enrichments) {
-        if (rec.threatActor && rec.threatActor !== 'Unattributed') {
-          const cur = actorMap.get(rec.threatActor) || {
-            id: rec.threatActor,
-            name: rec.threatActor,
-            description: `Observed in ${rec.provider}`,
-            motivation: 'Not specified by feed',
-            confidence: rec.confidence ?? 0.5,
-            techniques: [],
-            campaigns: new Set(),
-            recordCount: 0,
-            isSynthetic: rec.isSynthetic,
-          };
-          cur.recordCount += 1;
-          cur.confidence = Math.max(cur.confidence, rec.confidence ?? 0.5);
-          if (rec.campaign && rec.campaign !== 'Unattributed') cur.campaigns.add(rec.campaign);
-          actorMap.set(rec.threatActor, cur);
-        }
+      const actors = (actorsRes?.rows || []).map((a) => ({
+        id: a.name,
+        name: a.name,
+        description: `Providers: ${(a.providers || []).join(', ')}`,
+        motivation: 'Tracked via threat intelligence',
+        confidence: a.confidence ?? 0.5,
+        techniques: [],
+        campaigns: [],
+        recordCount: a.record_count,
+        iocCount: a.ioc_count,
+        isSynthetic: Boolean(a.is_synthetic),
+      }));
 
-        if (rec.malwareFamily && rec.malwareFamily !== 'Unknown') {
-          const cur = malwareMap.get(rec.malwareFamily) || {
-            id: rec.malwareFamily,
-            name: rec.malwareFamily,
-            family: rec.threatType,
-            recordCount: 0,
-            isSynthetic: rec.isSynthetic,
-          };
-          cur.recordCount += 1;
-          malwareMap.set(rec.malwareFamily, cur);
-        }
+      const malware = (malwareRes?.rows || []).map((m) => ({
+        id: m.name,
+        name: m.name,
+        family: 'Classified Malware',
+        recordCount: m.record_count,
+        iocCount: m.ioc_count,
+        isSynthetic: Boolean(m.is_synthetic),
+      }));
 
-        if (rec.campaign && rec.campaign !== 'Unattributed') {
-          const cur = campaignMap.get(rec.campaign) || {
-            id: rec.campaign,
-            name: rec.campaign,
-            actor: rec.threatActor,
-            recordCount: 0,
-            isSynthetic: rec.isSynthetic,
-          };
-          cur.recordCount += 1;
-          campaignMap.set(rec.campaign, cur);
-        }
-
-        const p = providerMap.get(rec.provider) || {
-          id: rec.provider,
-          name: rec.provider,
-          type: rec.isSynthetic ? 'Synthetic Fallback' : 'External Feed',
-          recordCount: 0,
-          lastSync: rec.collectedAt,
-          health: 'HEALTHY',
-          isSynthetic: rec.isSynthetic,
-        };
-        p.recordCount += 1;
-        providerMap.set(rec.provider, p);
-      }
+      const campaigns = (campaignsRes?.rows || []).map((c) => ({
+        id: c.name,
+        name: c.name,
+        actor: 'Tracked',
+        recordCount: c.record_count,
+        iocCount: c.ioc_count,
+        isSynthetic: Boolean(c.is_synthetic),
+      }));
 
       return {
-        feeds: Array.from(providerMap.values()),
-        actors: Array.from(actorMap.values()).map((a) => ({ ...a, campaigns: Array.from(a.campaigns) })),
-        malware: Array.from(malwareMap.values()),
-        campaigns: Array.from(campaignMap.values()),
+        feeds,
+        actors,
+        malware,
+        campaigns,
         enrichments,
-        isSynthetic: enrichments.some((e) => e.isSynthetic),
-        feedsGap: 'GET /api/intelligence/feeds',
+        isSynthetic: enrichments.some((e) => e.isSynthetic) || feeds.some((f) => f.isSynthetic),
       };
     },
 
@@ -374,115 +394,55 @@ export const realServices = {
         return { focusIoc: null, allIocs: [], nodes: [], edges: [], isSynthetic: false };
       }
 
-      const [intelDtos, incRes] = await Promise.all([
-        apiClient.get('/intelligence', { params: { limit: 200 } }).catch(() => []),
-        apiClient.get('/incidents').catch(() => ({ rows: [] })),
-      ]);
-
-      const intel = (Array.isArray(intelDtos) ? intelDtos : [])
-        .map(mapThreatIntel)
-        .filter((t) => t.iocId === focusIoc.id);
-      const linkedIncidents = (incRes?.rows || [])
-        .map((r) => mapIncident(r))
-        .filter((inc) => inc.iocIds.includes(focusIoc.id));
-
-      const nodes = [];
-      const edges = [];
-
-      nodes.push({
-        id: focusIoc.id,
-        type: 'socNode',
-        position: { x: 420, y: 210 },
-        data: {
-          entityType: 'IOC',
-          label: focusIoc.normalizedValue,
-          sublabel: `${focusIoc.type.toUpperCase()} • Risk ${focusIoc.riskScore} ${focusIoc.riskLevel}`,
-          severity: focusIoc.riskLevel,
-          linkTo: `/iocs/${focusIoc.id}`,
-          details: {
-            Type: focusIoc.type,
-            Risk: `${focusIoc.riskScore} (${focusIoc.riskLevel})`,
-            Confidence: `${Math.round(focusIoc.confidence * 100)}%`,
-            Sightings: focusIoc.sightingCount,
-          },
-        },
+      const graphDto = await apiClient.get(`/graph/ioc/${encodeURIComponent(focusIoc.id)}`, {
+        params: { depth: 2, max_nodes: 50 },
       });
 
-      intel.forEach((ti, idx) => {
-        nodes.push({
-          id: ti.id,
+      const columnX = { Asset: 60, User: 60, Event: 250, IOC: 460, ThreatIntel: 460, Incident: 740, Evidence: 960 };
+      const colCounters = {};
+      const nodes = (graphDto?.nodes || []).map((n) => {
+        const t = n.entity_type || 'IOC';
+        const rowIdx = colCounters[t] || 0;
+        colCounters[t] = rowIdx + 1;
+        const linkTo =
+          t === 'IOC'
+            ? `/iocs/${n.id}`
+            : t === 'Incident'
+              ? `/incidents/${n.label}`
+              : t === 'ThreatIntel'
+                ? '/threat-intelligence'
+                : t === 'Evidence'
+                  ? '/evidence'
+                  : `/iocs/${focusIoc.id}`;
+
+        return {
+          id: n.id,
           type: 'socNode',
-          position: { x: 420, y: 20 + idx * 95 },
+          position: { x: columnX[t] ?? 460, y: t === 'IOC' ? 210 : 40 + rowIdx * 110 },
           data: {
-            entityType: 'ThreatIntel',
-            label: ti.threatActor,
-            sublabel: `${ti.malwareFamily} • ${Math.round(ti.confidence * 100)}% conf`,
-            severity: ti.isSynthetic ? 'MEDIUM' : 'HIGH',
-            linkTo: '/threat-intelligence',
-            details: {
-              Provider: ti.provider,
-              Campaign: ti.campaign,
-              Malware: ti.malwareFamily,
-              TLP: ti.tlp,
-              Synthetic: ti.isSynthetic ? 'Yes' : 'No',
-            },
+            entityType: t,
+            label: n.label,
+            sublabel: n.sublabel,
+            severity: n.severity || 'MEDIUM',
+            linkTo,
+            details: n.details || {},
           },
-        });
-        edges.push({ id: `e-${focusIoc.id}-${ti.id}`, source: focusIoc.id, target: ti.id, label: 'enriched_by' });
+        };
       });
 
-      const invContexts = await Promise.all(
-        linkedIncidents.slice(0, 3).map((inc) =>
-          apiClient.get(`/investigation/${encodeURIComponent(inc.incidentId)}`).catch(() => null)
-        )
-      );
-
-      const addedAssets = new Set();
-      linkedIncidents.forEach((inc, idx) => {
-        nodes.push({
-          id: inc.id,
-          type: 'socNode',
-          position: { x: 740, y: 210 + idx * 130 },
-          data: {
-            entityType: 'Incident',
-            label: inc.incidentId,
-            sublabel: `${inc.status} • ${inc.severity}`,
-            severity: inc.severity,
-            linkTo: `/incidents/${inc.incidentId}`,
-            details: { Title: inc.title, Status: inc.status, Priority: `P${inc.priority}`, Risk: inc.riskScore },
-          },
-        });
-        edges.push({ id: `e-${focusIoc.id}-${inc.id}`, source: focusIoc.id, target: inc.id, label: 'part_of' });
-
-        const ctx = invContexts[idx];
-        (ctx?.assets || []).forEach((ast, aIdx) => {
-          if (!addedAssets.has(ast.id)) {
-            addedAssets.add(ast.id);
-            nodes.push({
-              id: ast.id,
-              type: 'socNode',
-              position: { x: 60, y: 60 + aIdx * 115 },
-              data: {
-                entityType: 'Asset',
-                label: ast.hostname,
-                sublabel: `Crit ${ast.criticality} • ${ast.ip_address || ''}`,
-                severity: ast.criticality >= 1.7 ? 'CRITICAL' : 'HIGH',
-                linkTo: `/investigation/${inc.incidentId}`,
-                details: { IP: ast.ip_address || 'N/A', Criticality: ast.criticality },
-              },
-            });
-          }
-          edges.push({ id: `e-${ast.id}-${inc.id}`, source: ast.id, target: inc.id, label: 'affected_in' });
-        });
-      });
+      const edges = (graphDto?.edges || []).map((e) => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        label: e.label,
+      }));
 
       return {
         focusIoc,
         allIocs,
         nodes,
         edges,
-        isSynthetic: intel.some((t) => t.isSynthetic),
-        graphGap: 'GET /api/graph/ioc/{ioc_id}',
+        isSynthetic: nodes.some((n) => n.data?.details?.Synthetic === true),
       };
     },
   },
@@ -564,54 +524,43 @@ export const realServices = {
         statuses = [],
         priority = '',
         assignedTo = '',
-        sortBy = 'createdAt',
-        sortDir = 'desc',
+        sortBy = 'priority',
+        sortDir = 'asc',
         page = 1,
         pageSize = 10,
       } = params;
 
-      const queryParams = {};
-      if (statuses.length === 1) queryParams.status = statuses[0];
-      if (severities.length === 1) queryParams.severity = severities[0];
+      const sortMap = {
+        createdAt: 'created_at',
+        updatedAt: 'updated_at',
+        priority: 'priority',
+        riskScore: 'risk_score',
+        severity: 'severity',
+        status: 'status',
+        incidentId: 'incident_id',
+      };
+
+      const queryParams = {
+        q: search || '',
+        page,
+        page_size: pageSize,
+        sort_by: sortMap[sortBy] || 'priority',
+        sort_dir: sortDir === 'desc' ? 'desc' : 'asc',
+      };
+      if (statuses.length > 0) queryParams.status = statuses.join(',');
+      if (severities.length > 0) queryParams.severity = severities.join(',');
+      if (priority) queryParams.priority = Number(priority);
+      if (assignedTo) queryParams.assigned_to = assignedTo;
 
       const res = await apiClient.get('/incidents', { params: queryParams });
-      let rows = (res?.rows || []).map((r) => mapIncident(r));
-
-      const q = String(search).trim().toLowerCase();
-      if (q) {
-        rows = rows.filter(
-          (inc) =>
-            inc.incidentId.toLowerCase().includes(q) ||
-            inc.title.toLowerCase().includes(q) ||
-            inc.description.toLowerCase().includes(q)
-        );
-      }
-      if (statuses.length > 1) rows = rows.filter((inc) => statuses.includes(inc.status));
-      if (severities.length > 1) rows = rows.filter((inc) => severities.includes(inc.severity));
-      if (priority) rows = rows.filter((inc) => String(inc.priority) === String(priority));
-      if (assignedTo) rows = rows.filter((inc) => inc.assignedTo === assignedTo);
-
-      rows.sort((a, b) => {
-        const av = a[sortBy] ?? '';
-        const bv = b[sortBy] ?? '';
-        if (typeof av === 'number' && typeof bv === 'number') {
-          return sortDir === 'asc' ? av - bv : bv - av;
-        }
-        return sortDir === 'asc'
-          ? String(av).localeCompare(String(bv))
-          : String(bv).localeCompare(String(av));
-      });
-
-      const total = rows.length;
-      const start = (Math.max(1, page) - 1) * pageSize;
+      const rows = (res?.rows || []).map((r) => mapIncident(r));
       return {
-        rows: rows.slice(start, start + pageSize),
-        total,
-        page,
-        pageSize,
+        rows,
+        total: Number(res?.total ?? rows.length),
+        page: Number(res?.page ?? page),
+        pageSize: Number(res?.page_size ?? pageSize),
         users: [],
         isSynthetic: false,
-        partialNotice: 'Search, multi-filter, sort, and pagination operate on fetched backend rows (GAP-004).',
       };
     },
 
@@ -687,22 +636,32 @@ export const realServices = {
       return mapIncident(updated);
     },
 
-    async togglePlaybookStep() {
-      const err = new Error('Playbook step persistence endpoint is not implemented (GAP-006).');
-      err.code = 'BACKEND_GAP';
-      throw err;
+    async patch(id, patch) {
+      const updated = await apiClient.patch(`/incidents/${encodeURIComponent(id)}`, patch);
+      return mapIncident(updated);
     },
 
-    async editNote() {
-      const err = new Error('Note editing endpoint PATCH /api/incidents/{id}/notes/{note_id} is not implemented (GAP-006).');
-      err.code = 'BACKEND_GAP';
-      throw err;
+    async togglePlaybookStep(id, stepId, completed = true) {
+      const updated = await apiClient.patch(
+        `/incidents/${encodeURIComponent(id)}/playbooks/${encodeURIComponent(stepId)}`,
+        { completed: Boolean(completed) }
+      );
+      return mapIncident(updated);
     },
 
-    async deleteNote() {
-      const err = new Error('Note deletion endpoint DELETE /api/incidents/{id}/notes/{note_id} is not implemented (GAP-006).');
-      err.code = 'BACKEND_GAP';
-      throw err;
+    async editNote(id, noteId, text) {
+      const updated = await apiClient.patch(
+        `/incidents/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`,
+        { text }
+      );
+      return mapIncident(updated);
+    },
+
+    async deleteNote(id, noteId) {
+      const updated = await apiClient.delete(
+        `/incidents/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`
+      );
+      return mapIncident(updated);
     },
   },
 
@@ -936,14 +895,46 @@ export const realServices = {
 
   reports: {
     async list() {
-      const incRes = await apiClient.get('/incidents');
+      const [rptRes, incRes] = await Promise.all([
+        apiClient.get('/reports', { params: { page: 1, page_size: 50 } }).catch(() => null),
+        apiClient.get('/incidents'),
+      ]);
       const incidents = (incRes?.rows || []).map((r) => mapIncident(r));
+      const reports = (rptRes?.rows || []).map((r) => ({
+        id: r.report_code || r.id,
+        uuid: r.id,
+        type: r.report_type,
+        title: r.title,
+        subjectId: r.subject_id,
+        filename: r.filename,
+        bytes: r.size_bytes,
+        sha256: r.sha256,
+        generatedBy: r.created_by || 'analyst',
+        generatedAt: r.created_at,
+        status: 'READY',
+        isSynthetic: Boolean(r.is_synthetic),
+      }));
       return {
-        reports: readSessionReports(),
+        reports: reports.length > 0 ? reports : readSessionReports(),
         incidents: incidents.map((i) => ({ id: i.id, incidentId: i.incidentId, title: i.title })),
         isSynthetic: false,
-        historyGap: 'GET /api/reports',
       };
+    },
+
+    async download(reportId, fallbackName = 'threatnexus_report.pdf') {
+      const response = await apiClient.request({
+        url: `/reports/${encodeURIComponent(reportId)}/download`,
+        method: 'GET',
+        responseType: 'blob',
+        transformResponse: [(data) => data],
+      });
+      const blob = response instanceof Blob ? response : new Blob([response], { type: 'application/pdf' });
+      const headerText = await blob.slice(0, 4).text();
+      if (!headerText.startsWith('%PDF')) {
+        throw new Error('Downloaded report did not start with %PDF signature.');
+      }
+      triggerBlobDownload(blob, fallbackName);
+      return { ok: true, bytes: blob.size };
     },
 
     async buildPayload(type, subjectId) {
@@ -1035,11 +1026,17 @@ export const realServices = {
   },
 
   analytics: {
-    async get(view = 'overview') {
-      const [overview, incRes, intelDtos] = await Promise.all([
+    async get(view = 'overview', range = '30d') {
+      const trendParams =
+        range && typeof range === 'object' && range.start && range.end
+          ? { from: range.start, to: range.end, bucket: 'day' }
+          : { range: typeof range === 'string' ? range : '30d', bucket: range === '24h' ? 'hour' : 'day' };
+
+      const [overview, incRes, intelDtos, trendsRes] = await Promise.all([
         apiClient.get('/analytics/overview'),
         apiClient.get('/incidents'),
         apiClient.get('/intelligence', { params: { limit: 200 } }).catch(() => []),
+        apiClient.get('/analytics/trends', { params: trendParams }).catch(() => null),
       ]);
 
       const incidents = (incRes?.rows || []).map((r) => mapIncident(r));
@@ -1076,40 +1073,40 @@ export const realServices = {
       return {
         view,
         overview,
-        series: [], // GAP-002: historical time-series endpoint absent
+        series: (trendsRes?.series || []).map(mapTrendPoint),
+        totals: trendsRes?.totals || null,
         iocTypeCounts,
         severityCounts,
         intelProviders,
         analystWorkload: Array.from(workloadMap.values()),
         isSynthetic: false,
-        trendsGap: 'GET /api/analytics/trends',
       };
     },
   },
 
   settings: {
     async get(user) {
-      let saved = {};
-      try {
-        const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-        if (raw) saved = JSON.parse(raw);
-      } catch {
-        saved = {};
-      }
-
-      const [health, auditRes] = await Promise.all([
+      const [settingsRes, health, auditRes] = await Promise.all([
+        apiClient.get('/settings').catch(() => null),
         apiClient.get('/health').catch(() => null),
         apiClient.get('/audit-logs', { params: { limit: 50 } }).catch(() => null),
       ]);
 
-      const auditLogs = Array.isArray(auditRes) ? auditRes.map(mapAuditLog) : [];
+      const auditLogs = Array.isArray(auditRes)
+        ? auditRes.map(mapAuditLog)
+        : Array.isArray(auditRes?.rows)
+          ? auditRes.rows.map(mapAuditLog)
+          : [];
+
+      const activeKey = (settingsRes?.api_keys || []).find((k) => !k.is_revoked);
+      const maskedKey = activeKey ? `${activeKey.key_prefix}••••••••${activeKey.last4}` : null;
 
       return {
         profile: {
-          name: saved.profile?.name || user?.name || user?.username || '',
-          avatarInitials: saved.profile?.avatarInitials || user?.avatarInitials || 'TN',
+          name: user?.name || user?.username || '',
+          avatarInitials: user?.avatarInitials || 'TN',
         },
-        notifications: saved.notifications || {
+        notifications: settingsRes?.user_settings?.notifications || {
           criticalAlerts: true,
           incidentTransitions: true,
           simulatedFeedSync: false,
@@ -1118,35 +1115,58 @@ export const realServices = {
         apiConfig: {
           baseUrl: env.apiBaseUrl,
           useMocks: false,
-          timeoutMs: env.requestTimeoutMs,
-          maskedKey: null, // GAP-009: no server API key management endpoint
+          timeoutMs: settingsRes?.org_settings?.api_timeout_ms ?? env.requestTimeoutMs,
+          maskedKey,
+          apiKeys: settingsRes?.api_keys || [],
         },
-        security: saved.security || {
+        security: {
           sessionTimeoutMin: 240,
-          requireReauthDestructive: true,
-          utcTimestamps: false,
+          requireReauthDestructive: settingsRes?.org_settings?.require_reauth_destructive ?? true,
+          utcTimestamps: settingsRes?.user_settings?.utc_timestamps ?? false,
         },
         health,
         auditLogs,
         auditRestricted: auditRes === null,
         isSynthetic: false,
-        settingsGap: 'GET / PUT /api/settings',
       };
     },
 
     async save(payload) {
+      const body = {
+        user_settings: {
+          theme: payload.theme || 'dark',
+          utc_timestamps: Boolean(payload.security?.utcTimestamps),
+          notifications: payload.notifications || {},
+        },
+      };
+      if (payload.includeOrgSettings) {
+        body.org_settings = {
+          api_timeout_ms: Number(payload.apiConfig?.timeoutMs ?? 15000),
+          min_alert_severity: payload.notifications?.minSeverity || 'HIGH',
+          require_reauth_destructive: Boolean(payload.security?.requireReauthDestructive ?? true),
+        };
+      }
+      const res = await apiClient.put('/settings', body);
       try {
         localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
       } catch {
         // ignore storage errors
       }
-      return { ok: true, savedAt: new Date().toISOString(), storedLocallyOnly: true };
+      return { ok: true, savedAt: new Date().toISOString(), res };
     },
 
     async rotateMockKey() {
-      const err = new Error('Server API key rotation endpoint is not implemented (GAP-009).');
-      err.code = 'BACKEND_GAP';
-      throw err;
+      const res = await apiClient.post('/settings/api-keys/rotate', { name: 'primary' });
+      return {
+        maskedKey: res.masked_key,
+        oneTimeToken: res.one_time_token,
+        oneTimeDemoToken: res.one_time_token,
+        apiKey: res.api_key,
+      };
+    },
+
+    async revokeApiKey(keyId) {
+      return apiClient.delete(`/settings/api-keys/${encodeURIComponent(keyId)}`);
     },
   },
 };

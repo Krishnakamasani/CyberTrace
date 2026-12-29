@@ -1,1 +1,25 @@
-<!-- ThreatNexus template: reports/templates/forensic_report.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ThreatNexus Forensic Report — {{ incident_id }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #0f172a; margin: 32px; }
+    h1 { border-bottom: 2px solid #0f172a; padding-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+    th { background: #0f172a; color: #ffffff; }
+    .mono { font-family: monospace; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <h1>ThreatNexus Forensic Investigation Report — {{ incident_id }}</h1>
+  <p><strong>Analyst:</strong> {{ analyst }} | <strong>Generated UTC:</strong> {{ generated_at }}</p>
+  <h2>Evidence Integrity &amp; Chain of Custody</h2>
+  {{ evidence_table }}
+  <h2>PCAP / YARA / Log Findings</h2>
+  {{ forensic_findings }}
+  <h2>Chronological Timeline</h2>
+  {{ timeline_table }}
+</body>
+</html>

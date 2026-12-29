@@ -202,3 +202,192 @@ def add_incident_note(
     db.commit()
     db.refresh(incident)
     return incident
+
+
+def patch_incident_fields(
+    db: Session,
+    *,
+    incident: Incident,
+    actor: User,
+    priority: int | None = None,
+    severity: str | None = None,
+    assigned_to: uuid.UUID | None = None,
+    assigned_to_provided: bool = False,
+) -> Incident:
+    """Update whitelisted editable incident metadata fields with before/after audit diff (GAP-004)."""
+    changes: dict[str, dict[str, Any]] = {}
+    if priority is not None and priority != incident.priority:
+        changes["priority"] = {"before": incident.priority, "after": priority}
+        incident.priority = priority
+
+    if severity is not None:
+        sev_norm = severity.strip().upper()
+        if sev_norm not in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
+            raise ValueError(f"Invalid severity '{severity}'.")
+        if sev_norm != incident.severity:
+            changes["severity"] = {"before": incident.severity, "after": sev_norm}
+            incident.severity = sev_norm
+
+    if assigned_to_provided:
+        if assigned_to is None:
+            if incident.assigned_to is not None:
+                changes["assigned_to"] = {"before": str(incident.assigned_to), "after": None}
+                incident.assigned_to = None
+        else:
+            assignee = db.get(User, assigned_to)
+            actor_org = (getattr(actor, "org_id", None) or "default-org").strip()
+            assignee_org = (getattr(assignee, "org_id", None) or "default-org").strip() if assignee else None
+            if assignee is None or not assignee.is_active or assignee_org != actor_org:
+                raise LookupError("Assigned analyst not found in organization.")
+            if incident.assigned_to != assignee.id:
+                changes["assigned_to"] = {
+                    "before": str(incident.assigned_to) if incident.assigned_to else None,
+                    "after": str(assignee.id),
+                }
+                incident.assigned_to = assignee.id
+
+    if changes:
+        incident.updated_at = utc_now()
+        record_audit_log(
+            db,
+            action="INCIDENT_UPDATED",
+            resource_type="incident",
+            resource_id=incident.incident_id,
+            actor=actor,
+            detail=f"Updated fields: {', '.join(sorted(changes.keys()))}",
+            metadata={"changes": changes},
+            commit=False,
+        )
+        db.commit()
+        db.refresh(incident)
+    return incident
+
+
+def update_incident_note(
+    db: Session,
+    *,
+    incident: Incident,
+    note_id: str,
+    text: str,
+    actor: User,
+) -> Incident:
+    """Edit an existing note (author or ADMIN only, scoped strictly to incident) (GAP-006)."""
+    clean_text = text.strip()
+    if not clean_text:
+        raise ValueError("Investigation note cannot be empty.")
+
+    meta = dict(incident.extra_metadata or {})
+    notes = list(meta.get("notes") or [])
+    target_idx = next((idx for idx, n in enumerate(notes) if str(n.get("id")) == note_id), None)
+    if target_idx is None:
+        raise LookupError("Note not found for this incident.")
+
+    note = dict(notes[target_idx])
+    if str(note.get("author_id")) != str(actor.id) and actor.role != "ADMIN":
+        raise PermissionError("Only the note author or ADMIN may edit this note.")
+
+    now = utc_now()
+    note["text"] = clean_text
+    note["updated_at"] = now.isoformat()
+    notes[target_idx] = note
+    meta["notes"] = notes
+    incident.extra_metadata = meta
+    incident.updated_at = now
+
+    record_audit_log(
+        db,
+        action="INCIDENT_NOTE_UPDATED",
+        resource_type="incident_note",
+        resource_id=f"{incident.incident_id}:{note_id}",
+        actor=actor,
+        detail="Updated investigation note",
+        commit=False,
+    )
+    db.commit()
+    db.refresh(incident)
+    return incident
+
+
+def delete_incident_note(
+    db: Session,
+    *,
+    incident: Incident,
+    note_id: str,
+    actor: User,
+) -> Incident:
+    """Delete an existing note (author or ADMIN only, scoped strictly to incident) (GAP-006)."""
+    meta = dict(incident.extra_metadata or {})
+    notes = list(meta.get("notes") or [])
+    target = next((n for n in notes if str(n.get("id")) == note_id), None)
+    if target is None:
+        raise LookupError("Note not found for this incident.")
+
+    if str(target.get("author_id")) != str(actor.id) and actor.role != "ADMIN":
+        raise PermissionError("Only the note author or ADMIN may delete this note.")
+
+    meta["notes"] = [n for n in notes if str(n.get("id")) != note_id]
+    incident.extra_metadata = meta
+    incident.updated_at = utc_now()
+
+    record_audit_log(
+        db,
+        action="INCIDENT_NOTE_DELETED",
+        resource_type="incident_note",
+        resource_id=f"{incident.incident_id}:{note_id}",
+        actor=actor,
+        detail="Deleted investigation note",
+        commit=False,
+    )
+    db.commit()
+    db.refresh(incident)
+    return incident
+
+
+def toggle_playbook_step(
+    db: Session,
+    *,
+    incident: Incident,
+    step_id: str,
+    completed: bool,
+    actor: User,
+) -> Incident:
+    """Persist playbook step toggle inside incident.extra_metadata (GAP-006)."""
+    meta = dict(incident.extra_metadata or {})
+    steps = [dict(s) for s in (meta.get("playbook_steps") or [])]
+    found = False
+    for step in steps:
+        if str(step.get("id")) == step_id:
+            step["completed"] = bool(completed)
+            step["updated_by"] = actor.username
+            step["updated_at"] = utc_now().isoformat()
+            found = True
+            break
+
+    if not found:
+        # Persist explicit toggle record even if step came from template
+        steps.append(
+            {
+                "id": step_id,
+                "label": step_id,
+                "completed": bool(completed),
+                "updated_by": actor.username,
+                "updated_at": utc_now().isoformat(),
+            }
+        )
+
+    meta["playbook_steps"] = steps
+    incident.extra_metadata = meta
+    incident.updated_at = utc_now()
+
+    record_audit_log(
+        db,
+        action="PLAYBOOK_STEP_UPDATED",
+        resource_type="incident",
+        resource_id=f"{incident.incident_id}:{step_id}",
+        actor=actor,
+        detail=f"Playbook step '{step_id}' set completed={bool(completed)}",
+        commit=False,
+    )
+    db.commit()
+    db.refresh(incident)
+    return incident

@@ -1,0 +1,21 @@
+﻿{
+    "python_venv":  "Python 3.12.6",
+    "pytest":  "pytest 9.2.0",
+    "ruff":  "ruff 0.17.7",
+    "mypy":  "mypy 2.4.1 (compiled: yes)",
+    "bandit":  "bandit 1.9.4   python version = 3.12.6 (tags/v3.12.6:a4a2d2b, Sep  6 2024, 20:11:23) [MSC v.1940 64 bit (AMD64)]",
+    "pip_audit":  "pip-audit 2.10.1",
+    "node":  "v24.4.1",
+    "npm":  "11.4.2",
+    "eslint":  "v10.16.0",
+    "vitest":  "vitest/5.1.2 win32-x64 node-v24.4.1",
+    "playwright":  "Version 1.66.0",
+    "postgresql":  "PostgreSQL 18 (postgresql-x64-18 running on 127.0.0.1:5432)",
+    "docker":  "BLOCKED (Docker Desktop not installed on host)",
+    "hadolint":  "BLOCKED (not installed)",
+    "actionlint":  "BLOCKED (not installed)",
+    "gitleaks":  "BLOCKED (not installed)",
+    "trivy":  "BLOCKED (not installed)",
+    "semgrep":  "NOT INSTALLED (requires Linux/Docker or dedicated venv)",
+    "checkov":  "BLOCKED (dependency resolver conflict with fastapi/pydantic in shared venv)"
+}

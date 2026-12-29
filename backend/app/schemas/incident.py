@@ -21,6 +21,28 @@ class IncidentNoteRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=5000)
 
 
+class IncidentNoteUpdateRequest(BaseModel):
+    """Update existing investigation note payload (GAP-006)."""
+
+    text: str = Field(..., min_length=1, max_length=5000)
+
+
+class PlaybookStepToggleRequest(BaseModel):
+    """Toggle playbook step completion state (GAP-006)."""
+
+    completed: bool
+
+
+class IncidentPatchRequest(BaseModel):
+    """Allowed editable fields for PATCH /api/incidents/{id} (GAP-004)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    priority: int | None = Field(default=None, ge=1, le=4)
+    severity: str | None = Field(default=None, min_length=3, max_length=16)
+    assigned_to: uuid.UUID | None = None
+
+
 class ResponseActionUpdateRequest(BaseModel):
     """Safe response action status update."""
 

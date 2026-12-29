@@ -10,7 +10,7 @@ from app.models.evidence import Evidence
 from app.models.ioc import IOC
 from app.models.user import User
 from app.schemas.report import InvestigationOrchestrateRequest
-from app.security.authorization import require_permission
+from app.security.authorization import assert_same_org, require_permission
 from app.services.ai_orchestrator import orchestrate_investigation
 from app.services.correlation_engine import compute_noisy_or
 from app.services.forensic_engine import build_incident_timeline
@@ -22,13 +22,16 @@ router = APIRouter(prefix="/api/investigation", tags=["Investigation & Multi-Age
 @router.get("/{identifier}")
 def get_investigation_context(
     identifier: str,
-    _user: User = Depends(require_permission("incidents:read")),
+    current_user: User = Depends(require_permission("incidents:read")),
     db: Session = Depends(get_db),
 ):
     """Aggregate IOCs, Assets, Evidence, Noisy-OR, and Timeline for an incident."""
     inc = resolve_incident(db, identifier)
     if inc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")
+    assert_same_org(
+        current_user, inc.org_id, db=db, resource_type="incident", resource_id=inc.incident_id
+    )
 
     meta = inc.extra_metadata or {}
     ioc_ids = set(meta.get("ioc_ids") or [])
@@ -68,13 +71,16 @@ def get_investigation_context(
 async def orchestrate_investigation_endpoint(
     identifier: str,
     payload: InvestigationOrchestrateRequest | None = None,
-    _user: User = Depends(require_permission("incidents:write")),
+    current_user: User = Depends(require_permission("incidents:write")),
     db: Session = Depends(get_db),
 ):
     """Run partitioned AI workers (ReportReader, MITREMapper, IncidentTriage, ForensicNarrative)."""
     inc = resolve_incident(db, identifier)
     if inc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")
+    assert_same_org(
+        current_user, inc.org_id, db=db, resource_type="incident", resource_id=inc.incident_id
+    )
 
     meta = inc.extra_metadata or {}
     asset_ids = set(meta.get("asset_ids") or [])

@@ -9,7 +9,7 @@ from app.database.connection import get_db
 from app.models.evidence import Evidence
 from app.models.user import User
 from app.schemas.evidence import EvidenceOut, EvidenceVerifyRequest
-from app.security.authorization import require_permission
+from app.security.authorization import assert_same_org, require_permission
 from app.security.rate_limit import client_ip_from_request, rate_limiter
 from app.services.evidence_engine import (
     MAX_UPLOAD_BYTES,
@@ -18,30 +18,37 @@ from app.services.evidence_engine import (
     verify_evidence_integrity,
 )
 from app.services.incident_engine import resolve_incident
+from app.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/evidence", tags=["Evidence & Chain of Custody"])
 
 
 @router.get("")
 def list_evidence(
-    _user: User = Depends(require_permission("evidence:read")),
+    current_user: User = Depends(require_permission("evidence:read")),
     db: Session = Depends(get_db),
 ):
-    """List digital evidence artifacts and custody chains."""
-    rows = db.scalars(select(Evidence).order_by(Evidence.collected_at.desc())).all()
+    """List digital evidence artifacts and custody chains scoped by organization."""
+    org_id = getattr(current_user, "org_id", "default-org") or "default-org"
+    rows = db.scalars(
+        select(Evidence).where(Evidence.org_id == org_id).order_by(Evidence.collected_at.desc())
+    ).all()
     return {"total": len(rows), "rows": [EvidenceOut.model_validate(r) for r in rows]}
 
 
 @router.get("/{identifier}", response_model=EvidenceOut)
 def get_evidence(
     identifier: str,
-    _user: User = Depends(require_permission("evidence:read")),
+    current_user: User = Depends(require_permission("evidence:read")),
     db: Session = Depends(get_db),
 ):
     """Get a single evidence artifact by UUID or evidence_code."""
     evd = resolve_evidence(db, identifier)
     if evd is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evidence not found.")
+    assert_same_org(
+        current_user, evd.org_id, db=db, resource_type="evidence", resource_id=evd.evidence_code or str(evd.id)
+    )
     return EvidenceOut.model_validate(evd)
 
 
@@ -64,6 +71,9 @@ async def upload_evidence(
     inc = resolve_incident(db, incident_id)
     if inc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")
+    assert_same_org(
+        current_user, inc.org_id, db=db, resource_type="incident", resource_id=inc.incident_id
+    )
 
     content = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
@@ -99,11 +109,23 @@ def verify_evidence(
     evd = resolve_evidence(db, identifier)
     if evd is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evidence not found.")
+    assert_same_org(
+        current_user, evd.org_id, db=db, resource_type="evidence", resource_id=evd.evidence_code or str(evd.id)
+    )
 
     updated = verify_evidence_integrity(
         db,
         evidence=evd,
         actor=current_user,
         candidate_sha256=payload.sha256 if payload else None,
+    )
+    ws_manager.emit_sync(
+        event_type="evidence_verified",
+        org_id=evd.org_id,
+        payload={
+            "evidence_code": updated.evidence_code,
+            "filename": updated.filename,
+            "integrity_status": updated.integrity_status,
+        },
     )
     return EvidenceOut.model_validate(updated)

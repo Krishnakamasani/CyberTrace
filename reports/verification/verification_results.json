@@ -1,0 +1,182 @@
+﻿[
+    {
+        "check":  "backend_pip_check",
+        "status":  "PASS",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:39:13.9071393Z",
+        "durationMs":  1398,
+        "command":  "E:\\project\\threat_nexus\\backend\\.venv\\Scripts\\python.exe -m pip check",
+        "summary":  "Exited with code 0",
+        "logPath":  "reports/verification/logs/backend_pip_check.log"
+    },
+    {
+        "check":  "backend_ruff",
+        "status":  "PASS",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:39:15.3681853Z",
+        "durationMs":  65,
+        "command":  "ruff check app tests",
+        "summary":  "Exited with code 0",
+        "logPath":  "reports/verification/logs/backend_ruff.log"
+    },
+    {
+        "check":  "backend_mypy",
+        "status":  "PASS",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:39:15.4359608Z",
+        "durationMs":  1072,
+        "command":  "mypy app --ignore-missing-imports",
+        "summary":  "Exited with code 0",
+        "logPath":  "reports/verification/logs/backend_mypy.log"
+    },
+    {
+        "check":  "backend_pytest_unit_security",
+        "status":  "PASS",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:39:16.5090754Z",
+        "durationMs":  100297,
+        "command":  "pytest -m \u0027not postgres\u0027 --cov=app",
+        "summary":  "Exited with code 0",
+        "logPath":  "reports/verification/logs/backend_pytest_unit_security.log"
+    },
+    {
+        "check":  "backend_postgres_integration",
+        "status":  "BLOCKED",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:40:56.8083852Z",
+        "durationMs":  0,
+        "command":  "pytest tests/integration tests/security/test_authz_matrix.py",
+        "summary":  "BLOCKED: TEST_DATABASE_URL not set (create threatnexus_test on PostgreSQL 18 or start Docker Compose db)",
+        "logPath":  ""
+    },
+    {
+        "check":  "backend_bandit",
+        "status":  "PASS",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:40:56.8093771Z",
+        "durationMs":  1941,
+        "command":  "bandit -r app -q",
+        "summary":  "Exited with code 0",
+        "logPath":  "reports/verification/logs/backend_bandit.log"
+    },
+    {
+        "check":  "backend_pip_audit",
+        "status":  "FAIL",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:40:58.7519061Z",
+        "durationMs":  15694,
+        "command":  "pip-audit",
+        "summary":  "Exited with code 1",
+        "logPath":  "reports/verification/logs/backend_pip_audit.log"
+    },
+    {
+        "check":  "frontend_eslint",
+        "status":  "PASS",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:41:14.4761704Z",
+        "durationMs":  8235,
+        "command":  "npm run lint",
+        "summary":  "Exited with code 0",
+        "logPath":  "reports/verification/logs/frontend_eslint.log"
+    },
+    {
+        "check":  "frontend_vitest",
+        "status":  "PASS",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:41:22.7116580Z",
+        "durationMs":  5438,
+        "command":  "npm test",
+        "summary":  "Exited with code 0",
+        "logPath":  "reports/verification/logs/frontend_vitest.log"
+    },
+    {
+        "check":  "frontend_vite_build",
+        "status":  "PASS",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:41:28.1510343Z",
+        "durationMs":  2786,
+        "command":  "npm run build",
+        "summary":  "Exited with code 0",
+        "logPath":  "reports/verification/logs/frontend_vite_build.log"
+    },
+    {
+        "check":  "frontend_npm_audit",
+        "status":  "PASS",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:41:30.9383121Z",
+        "durationMs":  1967,
+        "command":  "npm audit --omit=dev",
+        "summary":  "Exited with code 0",
+        "logPath":  "reports/verification/logs/frontend_npm_audit.log"
+    },
+    {
+        "check":  "docs_consistency",
+        "status":  "PASS",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:41:32.9062301Z",
+        "durationMs":  217,
+        "command":  "python scripts/check_docs_consistency.py",
+        "summary":  "Exited with code 0",
+        "logPath":  "reports/verification/logs/docs_consistency.log"
+    },
+    {
+        "check":  "docker_runtime",
+        "status":  "BLOCKED",
+        "required":  true,
+        "startedAt":  "2026-12-25T14:41:33.2064486Z",
+        "durationMs":  0,
+        "command":  "docker info \u0026\u0026 docker compose config",
+        "summary":  "BLOCKED: Docker Desktop/CLI not installed on Windows host (requires admin installer)",
+        "logPath":  ""
+    },
+    {
+        "check":  "scanner_hadolint",
+        "status":  "BLOCKED",
+        "required":  false,
+        "startedAt":  "2026-12-25T14:41:33.3033211Z",
+        "durationMs":  0,
+        "command":  "hadolint",
+        "summary":  "BLOCKED: hadolint binary not installed on Windows host (configured in .github/workflows/)",
+        "logPath":  ""
+    },
+    {
+        "check":  "scanner_actionlint",
+        "status":  "BLOCKED",
+        "required":  false,
+        "startedAt":  "2026-12-25T14:41:33.3897134Z",
+        "durationMs":  0,
+        "command":  "actionlint",
+        "summary":  "BLOCKED: actionlint binary not installed on Windows host (configured in .github/workflows/)",
+        "logPath":  ""
+    },
+    {
+        "check":  "scanner_gitleaks",
+        "status":  "BLOCKED",
+        "required":  false,
+        "startedAt":  "2026-12-25T14:41:33.4982462Z",
+        "durationMs":  0,
+        "command":  "gitleaks",
+        "summary":  "BLOCKED: gitleaks binary not installed on Windows host (configured in .github/workflows/)",
+        "logPath":  ""
+    },
+    {
+        "check":  "scanner_trivy",
+        "status":  "BLOCKED",
+        "required":  false,
+        "startedAt":  "2026-12-25T14:41:33.6001318Z",
+        "durationMs":  0,
+        "command":  "trivy",
+        "summary":  "BLOCKED: trivy binary not installed on Windows host (configured in .github/workflows/)",
+        "logPath":  ""
+    },
+    {
+        "check":  "scanner_semgrep",
+        "status":  "BLOCKED",
+        "required":  false,
+        "startedAt":  "2026-12-25T14:41:33.6817340Z",
+        "durationMs":  0,
+        "command":  "semgrep",
+        "summary":  "BLOCKED: semgrep binary not installed on Windows host (configured in .github/workflows/)",
+        "logPath":  ""
+    }
+]

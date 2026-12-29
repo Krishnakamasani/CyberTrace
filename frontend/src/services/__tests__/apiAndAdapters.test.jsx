@@ -140,4 +140,17 @@ describe('Axios API Client, Interceptors & Adapters', () => {
       message: expect.stringMatching(/Invalid status transition/),
     });
   });
+
+  it('connects GAP-002..GAP-009 service methods cleanly via MSW', async () => {
+    const dash = await realServices.dashboard.getSummary('30d');
+    expect(dash.series).toHaveLength(1);
+    expect(dash.gaps).toBeUndefined();
+
+    const graph = await realServices.graph.getThreatGraph(SAMPLE_IOC_DTO.id);
+    expect(graph.focusIoc.normalizedValue).toBe('185.234.72.19');
+
+    const rot = await realServices.settings.rotateMockKey();
+    expect(rot.maskedKey).toBe('tnx_demo••••••••9f2a');
+    expect(rot.oneTimeToken).toBe('tnx_demo_secret_token_once');
+  });
 });

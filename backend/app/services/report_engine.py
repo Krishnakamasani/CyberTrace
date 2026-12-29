@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import html
 import io
 import re
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +23,9 @@ from app.models.evidence import Evidence
 from app.models.incident import Incident, ResponseAction
 from app.models.ioc import IOC
 from app.models.mitre import MitreTechnique
+from app.models.report_record import ReportRecord
 from app.models.user import User
+from app.security.hashing import sha256_file_stream, verify_sha256_digest
 from app.services.audit_service import record_audit_log
 from app.services.forensic_engine import build_incident_timeline
 from app.services.mitre_engine import sort_attack_path
@@ -182,18 +186,62 @@ def generate_incident_pdf_dossier(
     pdf_bytes = buffer.getvalue()
     safe_inc_id = re.sub(r"[^A-Za-z0-9._-]", "_", incident.incident_id)
     filename = f"{safe_inc_id}_dossier.pdf"
+    digest = hashlib.sha256(pdf_bytes).hexdigest()
+    record_uuid = uuid.uuid4()
+    report_code = f"RPT-{now.year}-{record_uuid.hex[:6].upper()}"
 
     if persist_to_disk:
         GENERATED_REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-        (GENERATED_REPORTS_DIR / Path(filename).name).write_bytes(pdf_bytes)
+        stored_path = GENERATED_REPORTS_DIR / f"{record_uuid}.pdf"
+        stored_path.write_bytes(pdf_bytes)
+        report_row = ReportRecord(
+            id=record_uuid,
+            report_code=report_code,
+            report_type=report_type,
+            title=f"{report_type} — {incident.incident_id}",
+            subject_id=incident.incident_id,
+            incident_uuid=incident.id,
+            org_id=getattr(incident, "org_id", "default-org") or "default-org",
+            created_by=actor.id,
+            filename=filename,
+            storage_path=str(stored_path),
+            size_bytes=len(pdf_bytes),
+            sha256=digest,
+            is_synthetic=bool((incident.extra_metadata or {}).get("is_synthetic", False)),
+            created_at=now,
+        )
+        db.add(report_row)
 
     record_audit_log(
         db,
         action="REPORT_GENERATED",
         resource_type="report",
-        resource_id=incident.incident_id,
+        resource_id=report_code if persist_to_disk else incident.incident_id,
         actor=actor,
-        detail=f"Generated ReportLab PDF dossier ({len(pdf_bytes)} bytes) for {incident.incident_id}",
+        detail=f"Generated ReportLab PDF dossier ({len(pdf_bytes)} bytes, sha256={digest[:16]}...) for {incident.incident_id}",
         commit=True,
     )
     return pdf_bytes, filename
+
+
+def resolve_report_record(db: Session, identifier: str) -> ReportRecord | None:
+    """Resolve ReportRecord by UUID or report_code."""
+    try:
+        rpt_uuid = uuid.UUID(identifier)
+        found = db.get(ReportRecord, rpt_uuid)
+        if found is not None:
+            return found
+    except ValueError:
+        pass
+    return db.scalar(select(ReportRecord).where(ReportRecord.report_code == identifier))
+
+
+def load_verified_report_bytes(record: ReportRecord) -> bytes:
+    """Verify stored report exists on disk and matches recorded SHA-256 via hmac.compare_digest."""
+    path = Path(record.storage_path)
+    if not path.exists() or not path.is_file():
+        raise FileNotFoundError(f"Stored PDF file missing for report {record.report_code}.")
+    recomputed = sha256_file_stream(path)
+    if not verify_sha256_digest(record.sha256, recomputed):
+        raise ValueError(f"Report integrity mismatch for {record.report_code}.")
+    return path.read_bytes()

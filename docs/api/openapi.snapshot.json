@@ -105,7 +105,7 @@
           "Authentication & RBAC"
         ],
         "summary": "List Users",
-        "description": "List all platform users (ADMIN only).",
+        "description": "List platform users in the caller's organization (ADMIN only).",
         "operationId": "list_users_api_auth_users_get",
         "responses": {
           "200": {
@@ -348,7 +348,7 @@
           "IOC Engine"
         ],
         "summary": "List Iocs",
-        "description": "List and search normalized IOCs with pagination.",
+        "description": "List and search normalized IOCs with multi-value filters and whitelisted sorting.",
         "operationId": "list_iocs_api_iocs_get",
         "security": [
           {
@@ -384,6 +384,25 @@
             }
           },
           {
+            "name": "types",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Types"
+            }
+          },
+          {
             "name": "risk_level",
             "in": "query",
             "required": false,
@@ -397,6 +416,62 @@
                 }
               ],
               "title": "Risk Level"
+            }
+          },
+          {
+            "name": "risk_levels",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Risk Levels"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "risk_score",
+              "title": "Sort By"
+            }
+          },
+          {
+            "name": "sort_dir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "desc",
+              "title": "Sort Dir"
             }
           },
           {
@@ -539,6 +614,76 @@
         }
       }
     },
+    "/api/iocs/{ioc_id}/events": {
+      "get": {
+        "tags": [
+          "IOC Engine"
+        ],
+        "summary": "Get Ioc Events",
+        "description": "Paginated correlated events observed for a specific IOC (GAP-003).",
+        "operationId": "get_ioc_events_api_iocs__ioc_id__events_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ioc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ioc Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/iocs/normalize": {
       "post": {
         "tags": [
@@ -627,6 +772,77 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/graph/ioc/{ioc_id}": {
+      "get": {
+        "tags": [
+          "Correlation Graph"
+        ],
+        "summary": "Get Ioc Relationship Graph",
+        "description": "Build bounded entity-relationship graph strictly from real DB records (GAP-003).",
+        "operationId": "get_ioc_relationship_graph_api_graph_ioc__ioc_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ioc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ioc Id"
+            }
+          },
+          {
+            "name": "depth",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2,
+              "minimum": 1,
+              "default": 2,
+              "title": "Depth"
+            }
+          },
+          {
+            "name": "max_nodes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 5,
+              "default": 50,
+              "title": "Max Nodes"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/intelligence": {
@@ -736,13 +952,273 @@
         ]
       }
     },
+    "/api/intelligence/feeds": {
+      "get": {
+        "tags": [
+          "Threat Intelligence"
+        ],
+        "summary": "Get Feed Connectors Status",
+        "description": "Return Threat Intel feed status from actual DB sync records and optional live probe (GAP-008).",
+        "operationId": "get_feed_connectors_status_api_intelligence_feeds_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "check_live",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Check Live"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/intelligence/actors": {
+      "get": {
+        "tags": [
+          "Threat Intelligence"
+        ],
+        "summary": "List Threat Actors",
+        "description": "List threat actors aggregated from stored ThreatIntelligence rows (GAP-008).",
+        "operationId": "list_threat_actors_api_intelligence_actors_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/intelligence/malware": {
+      "get": {
+        "tags": [
+          "Threat Intelligence"
+        ],
+        "summary": "List Malware Families",
+        "description": "List malware families aggregated from stored ThreatIntelligence rows (GAP-008).",
+        "operationId": "list_malware_families_api_intelligence_malware_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/intelligence/campaigns": {
+      "get": {
+        "tags": [
+          "Threat Intelligence"
+        ],
+        "summary": "List Campaigns",
+        "description": "List campaigns aggregated from stored ThreatIntelligence rows (GAP-008).",
+        "operationId": "list_campaigns_api_intelligence_campaigns_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/incidents": {
       "get": {
         "tags": [
           "Incidents & Response"
         ],
         "summary": "List Incidents",
-        "description": "List correlated incidents ordered by priority and recency.",
+        "description": "List correlated incidents with search, filtering, whitelisted sorting, and pagination (GAP-004).",
         "operationId": "list_incidents_api_incidents_get",
         "security": [
           {
@@ -750,6 +1226,17 @@
           }
         ],
         "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "default": "",
+              "title": "Q"
+            }
+          },
           {
             "name": "status",
             "in": "query",
@@ -780,6 +1267,84 @@
                 }
               ],
               "title": "Severity"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 4,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Priority"
+            }
+          },
+          {
+            "name": "assigned_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assigned To"
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "priority",
+              "title": "Sort By"
+            }
+          },
+          {
+            "name": "sort_dir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "asc",
+              "title": "Sort Dir"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Page Size"
             }
           }
         ],
@@ -881,6 +1446,62 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Incidents & Response"
+        ],
+        "summary": "Patch Incident Endpoint",
+        "description": "Update editable incident triage metadata (priority, severity, assignee) (GAP-004).",
+        "operationId": "patch_incident_endpoint_api_incidents__identifier__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identifier"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentPatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentOut"
+                }
               }
             }
           },
@@ -1128,13 +1749,202 @@
         }
       }
     },
+    "/api/incidents/{identifier}/notes/{note_id}": {
+      "patch": {
+        "tags": [
+          "Incidents & Response"
+        ],
+        "summary": "Update Note Endpoint",
+        "description": "Edit an existing note (author or ADMIN only; strictly scoped to incident) (GAP-006).",
+        "operationId": "update_note_endpoint_api_incidents__identifier__notes__note_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identifier"
+            }
+          },
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Note Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentNoteUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Incidents & Response"
+        ],
+        "summary": "Delete Note Endpoint",
+        "description": "Delete an existing note (author or ADMIN only; strictly scoped to incident) (GAP-006).",
+        "operationId": "delete_note_endpoint_api_incidents__identifier__notes__note_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identifier"
+            }
+          },
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Note Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/{identifier}/playbooks/{step_id}": {
+      "patch": {
+        "tags": [
+          "Incidents & Response"
+        ],
+        "summary": "Toggle Playbook Step Endpoint",
+        "description": "Persist playbook step completion toggle on the incident (GAP-006).",
+        "operationId": "toggle_playbook_step_endpoint_api_incidents__identifier__playbooks__step_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identifier"
+            }
+          },
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Step Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybookStepToggleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/evidence": {
       "get": {
         "tags": [
           "Evidence & Chain of Custody"
         ],
         "summary": "List Evidence",
-        "description": "List digital evidence artifacts and custody chains.",
+        "description": "List digital evidence artifacts and custody chains scoped by organization.",
         "operationId": "list_evidence_api_evidence_get",
         "responses": {
           "200": {
@@ -1629,13 +2439,136 @@
         ]
       }
     },
+    "/api/reports": {
+      "get": {
+        "tags": [
+          "PDF Reporting"
+        ],
+        "summary": "List Reports",
+        "description": "List persisted PDF report metadata scoped by organization (GAP-007).",
+        "operationId": "list_reports_api_reports_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "report_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Report Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/{identifier}/download": {
+      "get": {
+        "tags": [
+          "PDF Reporting"
+        ],
+        "summary": "Download Persisted Report",
+        "description": "Verify stored PDF existence & SHA-256 integrity before streaming (GAP-007).",
+        "operationId": "download_persisted_report_api_reports__identifier__download_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identifier"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/reports/incident/{identifier}": {
       "post": {
         "tags": [
           "PDF Reporting"
         ],
         "summary": "Generate Incident Report Pdf",
-        "description": "Generate and stream a ReportLab Incident & Forensic PDF dossier.",
+        "description": "Generate, persist (with SHA-256 metadata), and stream a ReportLab PDF dossier.",
         "operationId": "generate_incident_report_pdf_api_reports_incident__identifier__post",
         "security": [
           {
@@ -1650,6 +2583,17 @@
             "schema": {
               "type": "string",
               "title": "Identifier"
+            }
+          },
+          {
+            "name": "report_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "Incident & Forensic Dossier",
+              "title": "Report Type"
             }
           }
         ],
@@ -1700,6 +2644,97 @@
         ]
       }
     },
+    "/api/analytics/trends": {
+      "get": {
+        "tags": [
+          "Analytics & Risk Math"
+        ],
+        "summary": "Get Analytics Trends",
+        "description": "Compute UTC time-series trends from real DB records (GAP-002).\n\nFormulas:\n- MTTD (minutes): mean((incident.created_at - min(linked_event.timestamp)) / 60)\n  for incidents opened in the bucket that link to >= 1 event.\n- MTTR (hours): mean((incident.updated_at - incident.created_at) / 3600)\n  for incidents closed in the bucket.",
+        "operationId": "get_analytics_trends_api_analytics_trends_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "day",
+              "title": "Bucket"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "30d",
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/analytics/risk-evaluate": {
       "post": {
         "tags": [
@@ -1745,13 +2780,180 @@
         ]
       }
     },
+    "/api/settings": {
+      "get": {
+        "tags": [
+          "Settings & API Keys"
+        ],
+        "summary": "Get Settings",
+        "description": "Return user preferences, org settings, and masked API key metadata (never secrets).",
+        "operationId": "get_settings_api_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Settings & API Keys"
+        ],
+        "summary": "Update Settings",
+        "description": "Persist user preferences (any role) and org settings (ADMIN only) (GAP-009).",
+        "operationId": "update_settings_api_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/settings/api-keys/rotate": {
+      "post": {
+        "tags": [
+          "Settings & API Keys"
+        ],
+        "summary": "Rotate Api Key",
+        "description": "Generate a CSPRNG API key, store SHA-256 hash only, revoke active keys with same name, and return secret ONCE.",
+        "operationId": "rotate_api_key_api_settings_api_keys_rotate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApiKeyRotateRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/settings/api-keys/{key_id}": {
+      "delete": {
+        "tags": [
+          "Settings & API Keys"
+        ],
+        "summary": "Revoke Api Key",
+        "description": "Revoke an organization API key (ADMIN only) (GAP-009).",
+        "operationId": "revoke_api_key_api_settings_api_keys__key_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Key Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
           "Health"
         ],
         "summary": "Health Check",
-        "description": "Verify API and database liveness.",
+        "description": "Verify API and database liveness along with build revision metadata.",
         "operationId": "health_check_api_health_get",
         "responses": {
           "200": {
@@ -1768,6 +2970,20 @@
   },
   "components": {
     "schemas": {
+      "ApiKeyRotateRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "default": "primary"
+          }
+        },
+        "type": "object",
+        "title": "ApiKeyRotateRequest",
+        "description": "API key rotation request (GAP-009)."
+      },
       "Body_upload_evidence_api_evidence_upload_post": {
         "properties": {
           "incident_id": {
@@ -2216,6 +3432,22 @@
         "title": "IncidentNoteRequest",
         "description": "Investigation note payload."
       },
+      "IncidentNoteUpdateRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "IncidentNoteUpdateRequest",
+        "description": "Update existing investigation note payload (GAP-006)."
+      },
       "IncidentOut": {
         "properties": {
           "id": {
@@ -2301,6 +3533,52 @@
         "title": "IncidentOut",
         "description": "Canonical Incident DTO."
       },
+      "IncidentPatchRequest": {
+        "properties": {
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned To"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "IncidentPatchRequest",
+        "description": "Allowed editable fields for PATCH /api/incidents/{id} (GAP-004)."
+      },
       "IncidentTransitionRequest": {
         "properties": {
           "next_status": {
@@ -2380,6 +3658,45 @@
         ],
         "title": "MitreMapRequest"
       },
+      "OrgSettingsIn": {
+        "properties": {
+          "api_timeout_ms": {
+            "type": "integer",
+            "maximum": 120000.0,
+            "minimum": 1000.0,
+            "title": "Api Timeout Ms",
+            "default": 15000
+          },
+          "min_alert_severity": {
+            "type": "string",
+            "pattern": "^(LOW|MEDIUM|HIGH|CRITICAL)$",
+            "title": "Min Alert Severity",
+            "default": "HIGH"
+          },
+          "require_reauth_destructive": {
+            "type": "boolean",
+            "title": "Require Reauth Destructive",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "OrgSettingsIn",
+        "description": "Admin-only organization settings payload (GAP-009)."
+      },
+      "PlaybookStepToggleRequest": {
+        "properties": {
+          "completed": {
+            "type": "boolean",
+            "title": "Completed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "completed"
+        ],
+        "title": "PlaybookStepToggleRequest",
+        "description": "Toggle playbook step completion state (GAP-006)."
+      },
       "RegisterUserRequest": {
         "properties": {
           "username": {
@@ -2409,6 +3726,13 @@
           "role": {
             "$ref": "#/components/schemas/Role",
             "default": "VIEWER"
+          },
+          "org_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Org Id",
+            "default": "default-org"
           },
           "department": {
             "anyOf": [
@@ -2640,6 +3964,33 @@
         "title": "RoleUpdateRequest",
         "description": "Admin-only role update payload."
       },
+      "SettingsUpdateRequest": {
+        "properties": {
+          "user_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserSettingsIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "org_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrgSettingsIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "SettingsUpdateRequest",
+        "description": "Combined settings update payload (GAP-009)."
+      },
       "ThreatIntelOut": {
         "properties": {
           "id": {
@@ -2821,6 +4172,11 @@
             "type": "string",
             "title": "Role"
           },
+          "org_id": {
+            "type": "string",
+            "title": "Org Id",
+            "default": "default-org"
+          },
           "department": {
             "anyOf": [
               {
@@ -2865,6 +4221,29 @@
         ],
         "title": "UserOut",
         "description": "Public user DTO (never exposes password_hash)."
+      },
+      "UserSettingsIn": {
+        "properties": {
+          "theme": {
+            "type": "string",
+            "pattern": "^(dark|dim|system)$",
+            "title": "Theme",
+            "default": "dark"
+          },
+          "utc_timestamps": {
+            "type": "boolean",
+            "title": "Utc Timestamps",
+            "default": false
+          },
+          "notifications": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Notifications"
+          }
+        },
+        "type": "object",
+        "title": "UserSettingsIn",
+        "description": "User preferences payload (GAP-009)."
       },
       "ValidationError": {
         "properties": {

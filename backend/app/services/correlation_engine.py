@@ -15,6 +15,7 @@ from app.models.ioc import IOC
 from app.models.user import User
 from app.services.audit_service import record_audit_log
 from app.services.risk_engine import get_severity_level
+from app.services.ws_manager import ws_manager
 
 ORTHOGONAL_PLANES = (
     "ThreatIntel",
@@ -142,6 +143,7 @@ def correlate_ioc_events(
                 status="TRIAGED",
                 priority=1 if score_int >= 75 else 2,
                 risk_score=max(ioc.risk_score, score_int),
+                org_id=(getattr(actor, "org_id", None) or "default-org") if actor else "default-org",
                 extra_metadata={
                     "ioc_ids": [str(ioc.id)],
                     "asset_ids": asset_ids,
@@ -174,6 +176,16 @@ def correlate_ioc_events(
             )
             db.commit()
             db.refresh(created_incident)
+            ws_manager.emit_sync(
+                event_type="alert",
+                org_id=created_incident.org_id,
+                payload={
+                    "incident_id": created_incident.incident_id,
+                    "title": created_incident.title,
+                    "severity": created_incident.severity,
+                    "risk_score": created_incident.risk_score,
+                },
+            )
 
     return {
         "ioc_id": str(ioc.id),
